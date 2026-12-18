@@ -1,5 +1,5 @@
 # haxor-clicker-
-```html
+html
 <!DOCTYPE html>
 <html lang=“ru”>
 <head>
