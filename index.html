@@ -59,14 +59,12 @@
     }
 
     #login-streak,
-    #cloud-status,
     #session-reward {
       min-height: 17px;
       font-size: 0.7rem;
     }
 
     #login-streak { color: #f5d76e; }
-    #cloud-status { color: #85a98f; }
     #session-reward { color: var(--main-color); }
 
     #btc-count {
@@ -346,7 +344,6 @@
       <div id="income-rate">Добыча: 0/сек</div>
       <div id="random-event" aria-live="polite">Случайные события скоро</div>
       <div id="login-streak" aria-live="polite">🔥 Серия входов: 0 дней</div>
-      <div id="cloud-status" aria-live="polite">Облако: проверка</div>
       <div id="session-reward" aria-live="polite"></div>
       <div id="btc-count">0</div>
       <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
@@ -412,8 +409,6 @@
       const PRESTIGE_BONUS = 0.1;
       const CRITICAL_CHANCE_PER_LEVEL = 0.05;
       const MAX_CRITICAL_CHANCE = 0.5;
-      const SUPABASE_URL = "";
-      const SUPABASE_ANON_KEY = "";
       const RANDOM_EVENTS = [
         { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
         { id: "miner", message: "Ускорение майнинга! Добыча x2", duration: 20_000 },
@@ -443,14 +438,10 @@
         lastLoginDate: "",
         loginStreak: 0,
         lastActiveAt: 0,
-        updatedAt: 0,
       };
       let state = loadState();
       let activeEvent = null;
       let isReady = false;
-      let cloudSyncTimer = null;
-      let cloudSyncInProgress = false;
-      let cloudSyncPending = false;
       let offlineReward = 0;
       let loginReward = 0;
 
@@ -458,7 +449,6 @@
       const incomeEl = document.getElementById("income-rate");
       const randomEventEl = document.getElementById("random-event");
       const loginStreakEl = document.getElementById("login-streak");
-      const cloudStatusEl = document.getElementById("cloud-status");
       const sessionRewardEl = document.getElementById("session-reward");
       const tapZone = document.getElementById("tap-zone");
       const dailyBonusButton = document.getElementById("daily-bonus");
@@ -530,7 +520,6 @@
           lastLoginDate: validDateKey(saved.lastLoginDate) ? saved.lastLoginDate : "",
           loginStreak: safeCount(saved.loginStreak),
           lastActiveAt: safeCount(saved.lastActiveAt),
-          updatedAt: safeCount(saved.updatedAt),
         };
       }
 
@@ -544,92 +533,8 @@
         if (save) saveState();
       }
 
-      function saveState(syncCloud = true) {
-        state.updatedAt = Date.now();
+      function saveState() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (syncCloud) scheduleCloudSync();
-      }
-
-      function cloudConfigured() {
-        return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.Telegram?.WebApp?.initData);
-      }
-
-      function setCloudStatus(message) {
-        cloudStatusEl.textContent = message;
-      }
-
-      async function cloudRequest(action, save) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 6000);
-        try {
-          const response = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/functions/v1/sync-save`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            },
-            body: JSON.stringify({ action, initData: window.Telegram.WebApp.initData, save }),
-            signal: controller.signal,
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-          return result;
-        } finally {
-          clearTimeout(timeout);
-        }
-      }
-
-      async function loadCloudSave() {
-        if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-          setCloudStatus("Облако: добавьте настройки Supabase");
-          return;
-        }
-        if (!window.Telegram?.WebApp?.initData) {
-          setCloudStatus("Облако: откройте игру через Telegram");
-          return;
-        }
-
-        setCloudStatus("Облако: загрузка...");
-        try {
-          const result = await cloudRequest("load");
-          const remoteState = result.save ? normalizeState(result.save) : null;
-          if (remoteState && remoteState.updatedAt > state.updatedAt) {
-            state = remoteState;
-          }
-          setCloudStatus("Облако: подключено");
-        } catch (error) {
-          setCloudStatus("Облако: ошибка загрузки");
-          console.error("Не удалось загрузить облачное сохранение:", error);
-        }
-      }
-
-      function scheduleCloudSync() {
-        if (!cloudConfigured()) return;
-        clearTimeout(cloudSyncTimer);
-        cloudSyncTimer = setTimeout(() => syncCloudSave(), 1500);
-      }
-
-      async function syncCloudSave() {
-        if (!cloudConfigured()) return;
-        if (cloudSyncInProgress) {
-          cloudSyncPending = true;
-          return;
-        }
-
-        cloudSyncInProgress = true;
-        cloudSyncPending = false;
-        setCloudStatus("Облако: сохранение...");
-        try {
-          await cloudRequest("save", state);
-          setCloudStatus("Облако: сохранено");
-        } catch (error) {
-          setCloudStatus("Облако: ошибка сохранения");
-          console.error("Не удалось сохранить игру в облако:", error);
-        } finally {
-          cloudSyncInProgress = false;
-          if (cloudSyncPending) scheduleCloudSync();
-        }
       }
 
       function applySessionRewards() {
@@ -928,8 +833,7 @@
         if (!isReady) return;
         if (document.visibilityState === "hidden") {
           state.lastActiveAt = Date.now();
-          saveState(false);
-          syncCloudSave();
+          saveState();
         } else {
           grantOfflineIncome();
           saveState();
@@ -940,14 +844,12 @@
       window.addEventListener("pagehide", () => {
         if (!isReady) return;
         state.lastActiveAt = Date.now();
-        saveState(false);
-        syncCloudSave();
+        saveState();
       });
 
       window.Telegram?.WebApp?.ready();
       window.Telegram?.WebApp?.expand();
-      async function initialize() {
-        await loadCloudSave();
+      function initialize() {
         applySessionRewards();
         checkAchievements();
         isReady = true;
@@ -958,11 +860,10 @@
           if (!isReady) return;
           if (document.visibilityState === "visible" && state.income > 0) {
             state.balance += state.income * prestigeMultiplier() * (isEventActive("miner") ? 2 : 1);
-            saveState(false);
+            saveState();
           }
           updateUI();
         }, 1000);
-        setInterval(() => syncCloudSave(), 30_000);
       }
       initialize();
     })();
