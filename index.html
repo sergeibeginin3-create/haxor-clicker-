@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <link rel="icon" href="data:,">
-  <title>Telegram Haxor Clicker</title>
+  <title>Хакер-кликер для Telegram</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -301,24 +301,24 @@
 <body>
   <main class="app">
     <header id="header">
-      <div id="income-rate">Mining: 0/sec</div>
+      <div id="income-rate">Добыча: 0/сек</div>
       <div id="btc-count">0</div>
-      <div class="subtitle">BITCOINS HACKED</div>
-      <button id="daily-bonus" type="button">🎁 Daily bonus +100 BTC</button>
-      <button id="progress-button" type="button">Tasks & achievements</button>
+      <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
+      <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
+      <button id="progress-button" type="button">Задания и достижения</button>
     </header>
 
-    <div id="tap-zone" role="button" tabindex="0" aria-label="Mine bitcoin">
-      <i>TAP TO<br>HACK</i>
+    <div id="tap-zone" role="button" tabindex="0" aria-label="Добывать биткоины">
+      <i>НАЖМИ<br>ДЛЯ ВЗЛОМА</i>
     </div>
 
-    <section id="shop" aria-label="Upgrades">
+    <section id="shop" aria-label="Улучшения">
       <button class="item" type="button" data-upgrade="tap">
-        <span class="item-info"><b>Auto Click</b><span>+1 per tap</span></span>
+        <span class="item-info"><b>Автоклик</b><span>+1 за нажатие</span></span>
         <span class="price">10 BTC</span>
       </button>
       <button class="item" type="button" data-upgrade="miner">
-        <span class="item-info"><b>Miner</b><span>+1 / sec</span></span>
+        <span class="item-info"><b>Майнер</b><span>+1 / сек</span></span>
         <span class="price">50 BTC</span>
       </button>
     </section>
@@ -326,17 +326,17 @@
 
   <dialog id="progress-dialog" aria-labelledby="progress-title">
     <div class="progress-content">
-      <h2 id="progress-title">Tasks & achievements</h2>
+      <h2 id="progress-title">Задания и достижения</h2>
       <section aria-labelledby="task-title">
-        <h3 id="task-title">Daily task</h3>
+        <h3 id="task-title">Ежедневное задание</h3>
         <p id="task-progress"></p>
         <button id="claim-task" type="button"></button>
       </section>
       <section aria-labelledby="achievement-title">
-        <h3 id="achievement-title">Achievements</h3>
+        <h3 id="achievement-title">Достижения</h3>
         <ul id="achievement-list"></ul>
       </section>
-      <button id="close-progress" type="button">Close</button>
+      <button id="close-progress" type="button">Закрыть</button>
     </div>
   </dialog>
 
@@ -346,10 +346,10 @@
       const DAILY_TASK_TARGET = 50;
       const DAILY_TASK_REWARD = 200;
       const ACHIEVEMENTS = [
-        { id: "first-tap", title: "First tap", description: "Tap the mining button once", reward: 50, unlocked: (game) => game.totalTaps >= 1 },
-        { id: "hundred-taps", title: "Clicker", description: "Tap the mining button 100 times", reward: 250, unlocked: (game) => game.totalTaps >= 100 },
-        { id: "first-miner", title: "Mining rig", description: "Buy your first miner", reward: 100, unlocked: (game) => game.minerLevel >= 1 },
-        { id: "thousand-taps", title: "Hacker legend", description: "Tap the mining button 1,000 times", reward: 500, unlocked: (game) => game.totalTaps >= 1000 },
+        { id: "first-tap", title: "Первое нажатие", description: "Нажми на кнопку добычи один раз", reward: 50, unlocked: (game) => game.totalTaps >= 1 },
+        { id: "hundred-taps", title: "Кликер", description: "Нажми на кнопку добычи 100 раз", reward: 250, unlocked: (game) => game.totalTaps >= 100 },
+        { id: "first-miner", title: "Майнинг-ферма", description: "Купи свой первый майнер", reward: 100, unlocked: (game) => game.minerLevel >= 1 },
+        { id: "thousand-taps", title: "Легенда хакеров", description: "Нажми на кнопку добычи 1 000 раз", reward: 500, unlocked: (game) => game.totalTaps >= 1000 },
       ];
       const defaultState = {
         balance: 0,
@@ -431,7 +431,7 @@
 
       function formatNumber(value) {
         if (value < 1000) return Math.floor(value).toLocaleString("ru-RU");
-        const units = ["K", "M", "B", "T"];
+        const units = [" тыс.", " млн", " млрд", " трлн"];
         let unit = -1;
         let scaled = value;
         while (scaled >= 1000 && unit < units.length - 1) {
@@ -444,18 +444,18 @@
       function updateUI() {
         refreshDailyTask();
         balanceEl.textContent = formatNumber(state.balance);
-        incomeEl.textContent = `Mining: ${formatNumber(state.income)}/sec`;
+        incomeEl.textContent = `Добыча: ${formatNumber(state.income)}/сек`;
         const bonusClaimed = state.lastDailyBonus === todayKey();
         dailyBonusButton.disabled = bonusClaimed;
         dailyBonusButton.textContent = bonusClaimed
-          ? "Daily bonus claimed - come back tomorrow"
-          : "🎁 Daily bonus +100 BTC";
-        progressButton.textContent = `Tasks & achievements (${state.achievements.length}/${ACHIEVEMENTS.length})`;
-        taskProgressEl.textContent = `Tap the mining button ${DAILY_TASK_TARGET} times today: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
+          ? "Ежедневный бонус получен — приходи завтра"
+          : "🎁 Ежедневный бонус +100 BTC";
+        progressButton.textContent = `Задания и достижения (${state.achievements.length}/${ACHIEVEMENTS.length})`;
+        taskProgressEl.textContent = `Нажми на кнопку добычи ${DAILY_TASK_TARGET} раз сегодня: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
         claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
         claimTaskButton.textContent = state.dailyTaskClaimed
-          ? "Reward collected today"
-          : `Claim reward +${DAILY_TASK_REWARD} BTC`;
+          ? "Награда за сегодня получена"
+          : `Получить награду +${DAILY_TASK_REWARD} BTC`;
 
         ACHIEVEMENTS.forEach((achievement) => {
           let item = achievementList.querySelector(`[data-achievement="${achievement.id}"]`);
@@ -481,7 +481,7 @@
           const unlocked = state.achievements.includes(achievement.id);
           const status = item.querySelector(".achievement-status");
           status.classList.toggle("unlocked", unlocked);
-          status.textContent = unlocked ? `Unlocked +${achievement.reward} BTC` : `Reward +${achievement.reward} BTC`;
+          status.textContent = unlocked ? `Получено +${achievement.reward} BTC` : `Награда +${achievement.reward} BTC`;
         });
 
         shopItems.forEach((item) => {
