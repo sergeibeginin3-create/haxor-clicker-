@@ -115,6 +115,21 @@
       touch-action: manipulation;
     }
 
+    #boss-button {
+      display: block;
+      margin: 8px auto 0;
+      border: 1px solid #e86bff;
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #f0a3ff;
+      background: rgba(232, 107, 255, 0.1);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #boss-dialog,
     #progress-dialog {
       width: min(420px, calc(100vw - 32px));
       max-height: 80vh;
@@ -128,15 +143,58 @@
       font: inherit;
     }
 
+    #boss-dialog::backdrop,
     #progress-dialog::backdrop {
       background: rgba(0, 0, 0, 0.72);
     }
 
-    .progress-content {
+    .progress-content,
+    .boss-content {
       max-height: 80vh;
       max-height: 80dvh;
       padding: 18px;
       overflow-y: auto;
+    }
+
+    .boss-content h2 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+
+    #boss-level,
+    #boss-health-text,
+    #boss-result {
+      color: #b7d5c0;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    #boss-health {
+      width: 100%;
+      height: 15px;
+      margin: 10px 0;
+      accent-color: #e86bff;
+    }
+
+    #boss-attack {
+      width: 100%;
+      margin: 8px 0 12px;
+      border: 1px solid #e86bff;
+      border-radius: 9px;
+      padding: 11px 10px;
+      color: #f0a3ff;
+      background: rgba(232, 107, 255, 0.1);
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #boss-attack:disabled {
+      border-color: #29352d;
+      color: #85a98f;
+      background: var(--panel-color);
+      cursor: default;
     }
 
     .progress-content h2 {
@@ -156,7 +214,8 @@
     }
 
     #claim-task,
-    #close-progress {
+    #close-progress,
+    #close-boss {
       border: 1px solid var(--main-color);
       border-radius: 9px;
       padding: 8px 10px;
@@ -349,6 +408,7 @@
       <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
       <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
       <button id="progress-button" type="button">Задания и достижения</button>
+      <button id="boss-button" type="button">⚔️ Бой с боссом</button>
     </header>
 
     <div id="tap-zone" role="button" tabindex="0" aria-label="Добывать биткоины">
@@ -374,6 +434,18 @@
       </button>
     </section>
   </main>
+
+  <dialog id="boss-dialog" aria-labelledby="boss-title">
+    <div class="boss-content">
+      <h2 id="boss-title">Кибербосс</h2>
+      <p id="boss-level"></p>
+      <progress id="boss-health" max="100" value="100" aria-label="Здоровье босса"></progress>
+      <p id="boss-health-text"></p>
+      <button id="boss-attack" type="button">Атаковать</button>
+      <p id="boss-result" aria-live="polite"></p>
+      <button id="close-boss" type="button">Закрыть</button>
+    </div>
+  </dialog>
 
   <dialog id="progress-dialog" aria-labelledby="progress-title">
     <div class="progress-content">
@@ -409,6 +481,8 @@
       const PRESTIGE_BONUS = 0.1;
       const CRITICAL_CHANCE_PER_LEVEL = 0.05;
       const MAX_CRITICAL_CHANCE = 0.5;
+      const MAX_BOSS_LEVEL = 1_000_000;
+      const BOSSES = ["Брандмауэр", "Троян", "Кибердракон", "Корневой вирус"];
       const RANDOM_EVENTS = [
         { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
         { id: "miner", message: "Ускорение майнинга! Добыча x2", duration: 20_000 },
@@ -419,6 +493,8 @@
         { id: "hundred-taps", title: "Кликер", description: "Нажми на кнопку добычи 100 раз", reward: 250, unlocked: (game) => game.totalTaps >= 100 },
         { id: "first-miner", title: "Майнинг-ферма", description: "Купи свой первый майнер", reward: 100, unlocked: (game) => game.minerLevel >= 1 },
         { id: "thousand-taps", title: "Легенда хакеров", description: "Нажми на кнопку добычи 1 000 раз", reward: 500, unlocked: (game) => game.totalTaps >= 1000 },
+        { id: "first-boss", title: "Первый вирус", description: "Победи первого кибербосса", reward: 250, unlocked: (game) => game.bossLevel >= 2 },
+        { id: "boss-hunter", title: "Охотник на боссов", description: "Победи 10 кибербоссов", reward: 1500, unlocked: (game) => game.bossLevel >= 11 },
       ];
       const defaultState = {
         balance: 0,
@@ -438,6 +514,8 @@
         lastLoginDate: "",
         loginStreak: 0,
         lastActiveAt: 0,
+        bossLevel: 1,
+        bossHealth: 0,
       };
       let state = loadState();
       let activeEvent = null;
@@ -454,6 +532,14 @@
       const dailyBonusButton = document.getElementById("daily-bonus");
       const progressButton = document.getElementById("progress-button");
       const progressDialog = document.getElementById("progress-dialog");
+      const bossButton = document.getElementById("boss-button");
+      const bossDialog = document.getElementById("boss-dialog");
+      const bossTitle = document.getElementById("boss-title");
+      const bossLevelEl = document.getElementById("boss-level");
+      const bossHealthEl = document.getElementById("boss-health");
+      const bossHealthTextEl = document.getElementById("boss-health-text");
+      const bossAttackButton = document.getElementById("boss-attack");
+      const bossResultEl = document.getElementById("boss-result");
       const taskProgressEl = document.getElementById("task-progress");
       const claimTaskButton = document.getElementById("claim-task");
       const prestigeProgressEl = document.getElementById("prestige-progress");
@@ -520,6 +606,14 @@
           lastLoginDate: validDateKey(saved.lastLoginDate) ? saved.lastLoginDate : "",
           loginStreak: safeCount(saved.loginStreak),
           lastActiveAt: safeCount(saved.lastActiveAt),
+          bossLevel: Math.min(MAX_BOSS_LEVEL, Math.max(1, safeCount(saved.bossLevel, 1))),
+          bossHealth: Math.min(
+            bossMaxHealth(
+              Math.min(MAX_BOSS_LEVEL, Math.max(1, safeCount(saved.bossLevel, 1))),
+              Math.min(1000, safeCount(saved.prestigeLevel)),
+            ),
+            safeBalance(saved.bossHealth),
+          ),
         };
       }
 
@@ -587,6 +681,25 @@
         return `${scaled.toFixed(scaled >= 100 ? 0 : 1)}${units[unit]}`;
       }
 
+      function bossMaxHealth(level = state.bossLevel, prestigeLevel = state.prestigeLevel) {
+        return Math.floor(100 * Math.pow(level, 1.45) * (1 + prestigeLevel * PRESTIGE_BONUS));
+      }
+
+      function currentBossName() {
+        return BOSSES[(state.bossLevel - 1) % BOSSES.length];
+      }
+
+      function updateBossUI() {
+        const maximumHealth = bossMaxHealth();
+        const health = state.bossHealth > 0 ? state.bossHealth : maximumHealth;
+        bossTitle.textContent = currentBossName();
+        bossLevelEl.textContent = `Босс ${state.bossLevel} · Побеждено: ${state.bossLevel - 1}`;
+        bossHealthEl.max = maximumHealth;
+        bossHealthEl.value = health;
+        bossHealthTextEl.textContent = `Здоровье: ${formatNumber(health)} / ${formatNumber(maximumHealth)} · Урон за атаку зависит от силы клика и престижа.`;
+        bossAttackButton.disabled = !isReady;
+      }
+
       function isEventActive(id) {
         return activeEvent?.id === id && activeEvent.endsAt > Date.now();
       }
@@ -633,6 +746,7 @@
           ? "Ежедневный бонус получен — приходи завтра"
           : "🎁 Ежедневный бонус +100 BTC";
         progressButton.textContent = `Задания и достижения (${state.achievements.length}/${ACHIEVEMENTS.length})`;
+        bossButton.textContent = `⚔️ Боссы: ${state.bossLevel - 1} побеждено`;
         taskProgressEl.textContent = `Нажми на кнопку добычи ${DAILY_TASK_TARGET} раз сегодня: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
         claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
         claimTaskButton.textContent = state.dailyTaskClaimed
@@ -645,6 +759,7 @@
           : state.balance >= PRESTIGE_REQUIREMENT
             ? "Перезапустить за +10% добычи"
             : `Нужно ещё ${formatNumber(Math.max(0, PRESTIGE_REQUIREMENT - state.balance))} BTC`;
+        updateBossUI();
 
         ACHIEVEMENTS.forEach((achievement) => {
           let item = achievementList.querySelector(`[data-achievement="${achievement.id}"]`);
@@ -714,6 +829,51 @@
       function prestigeMultiplier() {
         return 1 + state.prestigeLevel * PRESTIGE_BONUS;
       }
+
+      function attackBoss() {
+        if (!isReady) return;
+        const maximumHealth = bossMaxHealth();
+        const currentHealth = state.bossHealth > 0 ? state.bossHealth : maximumHealth;
+        const criticalHit = Math.random() < state.criticalLevel * CRITICAL_CHANCE_PER_LEVEL;
+        const damage = Math.max(1, Math.floor(
+          state.tapPower
+            * prestigeMultiplier()
+            * (isEventActive("click") ? 2 : 1)
+            * (criticalHit ? 2 : 1),
+        ));
+        const remainingHealth = Math.max(0, currentHealth - damage);
+
+        if (remainingHealth === 0) {
+          const defeatedLevel = state.bossLevel;
+          const reward = 250 + defeatedLevel * 100;
+          state.balance += reward;
+          state.bossLevel = Math.min(MAX_BOSS_LEVEL, state.bossLevel + 1);
+          state.bossHealth = 0;
+          bossResultEl.textContent = `Победа! ${currentBossName()} повержен — награда +${formatNumber(reward)} BTC. Следующий босс уже появился.`;
+          if (window.Telegram?.WebApp?.HapticFeedback) {
+            window.Telegram.WebApp.HapticFeedback.notificationOccurred("success");
+          }
+          checkAchievements();
+        } else {
+          state.bossHealth = remainingHealth;
+          bossResultEl.textContent = `${criticalHit ? "Критический удар! " : ""}Урон: ${formatNumber(damage)}${criticalHit ? " x2" : ""}.`;
+          if (window.Telegram?.WebApp?.HapticFeedback) {
+            window.Telegram.WebApp.HapticFeedback.impactOccurred(criticalHit ? "medium" : "light");
+          }
+        }
+
+        saveState();
+        updateUI();
+      }
+
+      bossButton.addEventListener("click", () => {
+        if (!isReady) return;
+        bossResultEl.textContent = "";
+        updateBossUI();
+        bossDialog.showModal();
+      });
+      bossAttackButton.addEventListener("click", attackBoss);
+      document.getElementById("close-boss").addEventListener("click", () => bossDialog.close());
 
       prestigeButton.addEventListener("click", () => {
         if (!isReady || state.balance < PRESTIGE_REQUIREMENT || state.prestigeLevel >= 1000) return;
