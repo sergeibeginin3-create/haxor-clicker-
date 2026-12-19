@@ -67,7 +67,7 @@
 
     #tab-bar {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 8px;
       padding: 8px 0 max(8px, env(safe-area-inset-bottom));
       border-top: 1px solid #29352d;
@@ -229,6 +229,71 @@
     #terminal-status {
       min-height: 2.5em;
       margin: 12px 0;
+      text-align: center;
+    }
+
+    #donate-screen .page-content {
+      max-width: 420px;
+      margin: 0 auto;
+    }
+
+    .donate-intro {
+      color: #a6c7af;
+      line-height: 1.55;
+    }
+
+    .donate-method {
+      margin-top: 14px;
+      border: 1px solid #29352d;
+      border-radius: 14px;
+      padding: 12px;
+      background: var(--panel-color);
+    }
+
+    .donate-method h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .donate-options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .donate-button,
+    #copy-ton-address {
+      min-height: 44px;
+      border: 1px solid #29352d;
+      border-radius: 10px;
+      color: var(--main-color);
+      background: rgba(0, 255, 102, 0.08);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .donate-button:active,
+    #copy-ton-address:active {
+      transform: scale(0.97);
+    }
+
+    #donate-status {
+      min-height: 40px;
+      margin: 12px 0 0;
+      color: #f5d76e;
+      font-size: 0.76rem;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    #ton-address {
+      display: block;
+      margin: 10px 0;
+      overflow-wrap: anywhere;
+      color: #b7d5c0;
+      font-size: 0.68rem;
       text-align: center;
     }
 
@@ -549,11 +614,41 @@
       </div>
     </section>
 
+    <section id="donate-screen" class="screen page-screen" aria-labelledby="donate-title" hidden>
+      <div class="page-content">
+        <h1 id="donate-title">Поддержать проект</h1>
+        <p class="donate-intro">Донат добровольный и не влияет на баланс или игровые преимущества.</p>
+
+        <section class="donate-method" aria-labelledby="stars-title">
+          <h2 id="stars-title">Telegram Stars</h2>
+          <div class="donate-options">
+            <button class="donate-button" type="button" data-stars="50">50 ★</button>
+            <button class="donate-button" type="button" data-stars="100">100 ★</button>
+            <button class="donate-button" type="button" data-stars="250">250 ★</button>
+          </div>
+        </section>
+
+        <section class="donate-method" aria-labelledby="ton-title">
+          <h2 id="ton-title">TON / Gram</h2>
+          <div class="donate-options">
+            <button class="donate-button" type="button" data-ton="1">1 TON</button>
+            <button class="donate-button" type="button" data-ton="5">5 TON</button>
+            <button class="donate-button" type="button" data-ton="10">10 TON</button>
+          </div>
+          <code id="ton-address"></code>
+          <button id="copy-ton-address" type="button">Скопировать адрес TON</button>
+        </section>
+
+        <p id="donate-status" aria-live="polite"></p>
+      </div>
+    </section>
+
     <nav id="tab-bar" aria-label="Основная навигация">
       <button class="tab-button" type="button" data-screen="home-screen" aria-controls="home-screen" aria-current="page">⌂ Дом</button>
       <button class="tab-button" type="button" data-screen="tasks-screen" aria-controls="tasks-screen">Задания</button>
       <button class="tab-button" type="button" data-screen="boss-screen" aria-controls="boss-screen">Боссы</button>
       <button class="tab-button" type="button" data-screen="terminal-screen" aria-controls="terminal-screen">Взлом</button>
+      <button class="tab-button" type="button" data-screen="donate-screen" aria-controls="donate-screen">Донат</button>
     </nav>
   </main>
 
@@ -575,6 +670,14 @@
       const TERMINAL_BASE_SEQUENCE_LENGTH = 3;
       const TERMINAL_SYMBOLS = ["▲", "●", "■", "◆"];
       const BOSSES = ["Брандмауэр", "Троян", "Кибердракон", "Корневой вирус"];
+      const DONATION_CONFIG = {
+        starsInvoiceUrls: {
+          50: "",
+          100: "",
+          250: "",
+        },
+        tonAddress: "",
+      };
       const RANDOM_EVENTS = [
         { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
         { id: "miner", message: "Ускорение майнинга! Добыча x2", duration: 20_000 },
@@ -650,6 +753,9 @@
       const prestigeButton = document.getElementById("prestige-button");
       const achievementList = document.getElementById("achievement-list");
       const shopItems = Array.from(document.querySelectorAll(".item"));
+      const donateStatusEl = document.getElementById("donate-status");
+      const tonAddressEl = document.getElementById("ton-address");
+      const copyTonAddressButton = document.getElementById("copy-ton-address");
 
       function todayKey() {
         const now = new Date();
@@ -1083,6 +1189,72 @@
 
       screenTabs.forEach((tab) => {
         tab.addEventListener("click", () => switchScreen(tab.dataset.screen));
+      });
+      tonAddressEl.textContent = DONATION_CONFIG.tonAddress || "Адрес TON не настроен";
+      copyTonAddressButton.disabled = !DONATION_CONFIG.tonAddress;
+
+      document.querySelectorAll("[data-stars]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const stars = button.dataset.stars;
+          const invoiceUrl = DONATION_CONFIG.starsInvoiceUrls[stars];
+
+          if (!invoiceUrl) {
+            donateStatusEl.textContent = "Для Telegram Stars нужна invoice-ссылка, созданная Telegram-ботом.";
+            return;
+          }
+
+          const webApp = window.Telegram?.WebApp;
+          if (typeof webApp?.openInvoice === "function") {
+            webApp.openInvoice(invoiceUrl, (status) => {
+              donateStatusEl.textContent = status === "paid"
+                ? "Спасибо за поддержку!"
+                : status === "cancelled"
+                  ? "Оплата отменена."
+                  : "Платёж не завершён.";
+              if (status === "paid" && webApp.HapticFeedback) {
+                webApp.HapticFeedback.notificationOccurred("success");
+              }
+            });
+          } else {
+            window.open(invoiceUrl, "_blank", "noopener,noreferrer");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-ton]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const address = DONATION_CONFIG.tonAddress;
+          if (!address) {
+            donateStatusEl.textContent = "Укажите адрес TON кошелька в DONATION_CONFIG.";
+            return;
+          }
+
+          const amountTon = Number(button.dataset.ton);
+          if (!Number.isFinite(amountTon) || amountTon <= 0) {
+            donateStatusEl.textContent = "Некорректная сумма TON.";
+            return;
+          }
+
+          const amountNano = String(Math.round(amountTon * 1_000_000_000));
+          const comment = encodeURIComponent("Haxor Clicker donation");
+          const transferUrl = `https://app.tonkeeper.com/transfer/${encodeURIComponent(address)}?amount=${amountNano}&text=${comment}`;
+          donateStatusEl.textContent = `Открывается кошелёк для перевода ${amountTon} TON…`;
+          window.Telegram?.WebApp?.openLink
+            ? window.Telegram.WebApp.openLink(transferUrl)
+            : window.open(transferUrl, "_blank", "noopener,noreferrer");
+        });
+      });
+
+      copyTonAddressButton.addEventListener("click", async () => {
+        const address = DONATION_CONFIG.tonAddress;
+        if (!address) return;
+
+        try {
+          await navigator.clipboard.writeText(address);
+          donateStatusEl.textContent = "Адрес TON скопирован.";
+        } catch {
+          donateStatusEl.textContent = "Не удалось скопировать адрес. Скопируйте адрес вручную.";
+        }
       });
       bossAttackButton.addEventListener("click", attackBoss);
       terminalStartButton.addEventListener("click", startTerminalHack);
