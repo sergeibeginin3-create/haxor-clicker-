@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <title>Telegram Haxor Clicker</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --main-color: #00ff66;
+      --bg-color: #080b09;
+      --panel-color: rgba(255, 255, 255, 0.055);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      overflow: hidden;
+      color: var(--main-color);
+      background: radial-gradient(circle at 50% 38%, #102817 0, var(--bg-color) 48%);
+      font-family: "Courier New", Courier, monospace;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: min(420px, 100%);
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #header {
+      width: 100%;
+      text-align: center;
+      padding-top: 14px;
+    }
+
+    #income-rate {
+      min-height: 20px;
+      color: #86ad94;
+      font-size: 0.85rem;
+    }
+
+    #btc-count {
+      margin: 4px 0 2px;
+      font-size: clamp(2.2rem, 10vw, 3.2rem);
+      font-weight: 700;
+      line-height: 1;
+      text-shadow: 0 0 18px rgba(0, 255, 102, 0.55);
+    }
+
+    .subtitle {
+      color: #70a17d;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+    }
+
+    #tap-zone {
+      position: relative;
+      width: clamp(180px, 55vw, 220px);
+      aspect-ratio: 1;
+      justify-self: center;
+      border: 3px solid var(--main-color);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, #194b25 0, #071209 68%);
+      box-shadow: 0 0 34px rgba(0, 255, 102, 0.18), inset 0 0 28px rgba(0, 255, 102, 0.09);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    #tap-zone:active,
+    #tap-zone.pressed {
+      transform: scale(0.92);
+      box-shadow: 0 0 48px rgba(0, 255, 102, 0.36), inset 0 0 34px rgba(0, 255, 102, 0.16);
+    }
+
+    #tap-zone i {
+      max-width: 140px;
+      font-size: 1.25rem;
+      line-height: 1.15;
+      font-style: normal;
+      text-align: center;
+    }
+
+    #shop {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .item {
+      min-width: 0;
+      min-height: 78px;
+      border: 1px solid #29352d;
+      border-radius: 12px;
+      padding: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-color);
+      cursor: pointer;
+      transition: border-color 0.15s, opacity 0.15s, transform 0.08s;
+      touch-action: manipulation;
+    }
+
+    .item:active { transform: scale(0.97); }
+    .item.affordable { border-color: var(--main-color); }
+    .item.disabled { opacity: 0.5; }
+
+    .item-info {
+      min-width: 0;
+    }
+
+    .item-info b {
+      display: block;
+      overflow: hidden;
+      font-size: 0.82rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item-info span {
+      display: block;
+      margin-top: 5px;
+      color: #85a98f;
+      font-size: 0.68rem;
+    }
+
+    .price {
+      flex: 0 0 auto;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .pop {
+      position: absolute;
+      z-index: 3;
+      color: white;
+      font-size: 1.35rem;
+      font-weight: bold;
+      pointer-events: none;
+      text-shadow: 0 0 8px #00ff66;
+      animation: floatUp 0.65s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 1; }
+      100% { transform: translateY(-110px) scale(1.1); opacity: 0; }
+    }
+
+    @media (max-height: 620px) {
+      #tap-zone { width: clamp(150px, 43vh, 190px); }
+      .item { min-height: 66px; padding: 8px; }
+      #shop { margin-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header id="header">
+      <div id="income-rate">Mining: 0/sec</div>
+      <div id="btc-count">0</div>
+      <div class="subtitle">BITCOINS HACKED</div>
+    </header>
+
+    <div id="tap-zone" role="button" tabindex="0" aria-label="Mine bitcoin">
+      <i>TAP TO<br>HACK</i>
+    </div>
+
+    <section id="shop" aria-label="Upgrades">
+      <button class="item" type="button" data-upgrade="tap">
+        <span class="item-info"><b>Auto Click</b><span>+1 per tap</span></span>
+        <span class="price">10 BTC</span>
+      </button>
+      <button class="item" type="button" data-upgrade="miner">
+        <span class="item-info"><b>Miner</b><span>+1 / sec</span></span>
+        <span class="price">50 BTC</span>
+      </button>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "haxor-clicker-save-v1";
+      const defaultState = { balance: 0, tapPower: 1, income: 0, tapLevel: 0, minerLevel: 0 };
+      let state = loadState();
+
+      const balanceEl = document.getElementById("btc-count");
+      const incomeEl = document.getElementById("income-rate");
+      const tapZone = document.getElementById("tap-zone");
+      const shopItems = Array.from(document.querySelectorAll(".item"));
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          return saved && typeof saved === "object" ? { ...defaultState, ...saved } : { ...defaultState };
+        } catch {
+          return { ...defaultState };
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function formatNumber(value) {
+        if (value < 1000) return Math.floor(value).toLocaleString("ru-RU");
+        const units = ["K", "M", "B", "T"];
+        let unit = -1;
+        let scaled = value;
+        while (scaled >= 1000 && unit < units.length - 1) {
+          scaled /= 1000;
+          unit++;
+        }
+        return `${scaled.toFixed(scaled >= 100 ? 0 : 1)}${units[unit]}`;
+      }
+
+      function updateUI() {
+        balanceEl.textContent = formatNumber(state.balance);
+        incomeEl.textContent = `Mining: ${formatNumber(state.income)}/sec`;
+
+        shopItems.forEach((item) => {
+          const isTap = item.dataset.upgrade === "tap";
+          const cost = isTap ? tapCost() : minerCost();
+          item.classList.toggle("affordable", state.balance >= cost);
+          item.classList.toggle("disabled", state.balance < cost);
+          item.querySelector(".price").textContent = `${formatNumber(cost)} BTC`;
+        });
+      }
+
+      function tapCost() {
+        return Math.floor(10 * Math.pow(1.7, state.tapLevel));
+      }
+
+      function minerCost() {
+        return Math.floor(50 * Math.pow(1.85, state.minerLevel));
+      }
+
+      function mine(event) {
+        state.balance += state.tapPower;
+        saveState();
+        updateUI();
+
+        if (window.Telegram?.WebApp?.HapticFeedback) {
+          window.Telegram.WebApp.HapticFeedback.impactOccurred("light");
+        }
+
+        const pop = document.createElement("span");
+        pop.className = "pop";
+        pop.textContent = `+${formatNumber(state.tapPower)}`;
+        const rect = tapZone.getBoundingClientRect();
+        const clientX = event?.clientX ?? rect.left + rect.width / 2;
+        const clientY = event?.clientY ?? rect.top + rect.height / 2;
+        pop.style.left = `${clientX - rect.left - 18}px`;
+        pop.style.top = `${clientY - rect.top - 12}px`;
+        tapZone.appendChild(pop);
+        pop.addEventListener("animationend", () => pop.remove(), { once: true });
+      }
+
+      tapZone.addEventListener("pointerdown", mine);
+      tapZone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          mine();
+        }
+      });
+
+      shopItems.forEach((item) => {
+        item.addEventListener("click", () => {
+          const isTap = item.dataset.upgrade === "tap";
+          const cost = isTap ? tapCost() : minerCost();
+          if (state.balance < cost) return;
+
+          state.balance -= cost;
+          if (isTap) {
+            state.tapLevel++;
+            state.tapPower++;
+          } else {
+            state.minerLevel++;
+            state.income++;
+          }
+          saveState();
+          updateUI();
+        });
+      });
+
+      setInterval(() => {
+        if (state.income > 0) {
+          state.balance += state.income;
+          saveState();
+          updateUI();
+        }
+      }, 1000);
+
+      window.Telegram?.WebApp?.ready();
+      window.Telegram?.WebApp?.expand();
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
