@@ -67,7 +67,7 @@
 
     #tab-bar {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
       padding: 8px 0 max(8px, env(safe-area-inset-bottom));
       border-top: 1px solid #29352d;
@@ -75,13 +75,14 @@
     }
 
     .tab-button {
+      min-width: 0;
       min-height: 44px;
       border: 1px solid #29352d;
       border-radius: 10px;
       color: #85a98f;
       background: var(--panel-color);
       font: inherit;
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       cursor: pointer;
       touch-action: manipulation;
     }
@@ -216,6 +217,67 @@
       margin: 0 0 10px;
       color: #b7d5c0;
       font-size: 0.82rem;
+    }
+
+    #terminal-progress,
+    #terminal-status {
+      color: #b7d5c0;
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    #terminal-status {
+      min-height: 2.5em;
+      margin: 12px 0;
+      text-align: center;
+    }
+
+    #terminal-start {
+      width: 100%;
+      border: 1px solid #55c8ff;
+      border-radius: 9px;
+      padding: 11px 10px;
+      color: #9de0ff;
+      background: rgba(85, 200, 255, 0.1);
+      font: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #terminal-start:disabled,
+    .terminal-key:disabled {
+      border-color: #29352d;
+      color: #607466;
+      background: var(--panel-color);
+      cursor: default;
+    }
+
+    #terminal-keys {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .terminal-key {
+      min-height: 64px;
+      border: 1px solid #3b6272;
+      border-radius: 12px;
+      color: #9de0ff;
+      background: rgba(85, 200, 255, 0.07);
+      font: inherit;
+      font-size: 1.5rem;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.12s, transform 0.12s, box-shadow 0.12s;
+    }
+
+    .terminal-key.lit {
+      transform: scale(0.96);
+      color: #081018;
+      background: #9de0ff;
+      box-shadow: 0 0 22px rgba(85, 200, 255, 0.7);
     }
 
     #claim-task {
@@ -471,10 +533,27 @@
       </div>
     </section>
 
+    <section id="terminal-screen" class="screen page-screen" aria-labelledby="terminal-title" hidden>
+      <div class="page-content">
+        <h1 id="terminal-title">Взлом терминала</h1>
+        <p id="terminal-progress"></p>
+        <p>Запомни порядок символов, пока они подсвечиваются, затем повтори его. Ошибка не тратит попытку — можно пробовать снова.</p>
+        <button id="terminal-start" type="button">Начать взлом</button>
+        <div id="terminal-keys" aria-label="Клавиши терминала">
+          <button class="terminal-key" type="button" data-symbol="▲" aria-label="Треугольник" disabled>▲</button>
+          <button class="terminal-key" type="button" data-symbol="●" aria-label="Круг" disabled>●</button>
+          <button class="terminal-key" type="button" data-symbol="■" aria-label="Квадрат" disabled>■</button>
+          <button class="terminal-key" type="button" data-symbol="◆" aria-label="Ромб" disabled>◆</button>
+        </div>
+        <p id="terminal-status" aria-live="polite">Запусти взлом, чтобы получить последовательность.</p>
+      </div>
+    </section>
+
     <nav id="tab-bar" aria-label="Основная навигация">
       <button class="tab-button" type="button" data-screen="home-screen" aria-controls="home-screen" aria-current="page">⌂ Дом</button>
       <button class="tab-button" type="button" data-screen="tasks-screen" aria-controls="tasks-screen">Задания</button>
       <button class="tab-button" type="button" data-screen="boss-screen" aria-controls="boss-screen">Боссы</button>
+      <button class="tab-button" type="button" data-screen="terminal-screen" aria-controls="terminal-screen">Взлом</button>
     </nav>
   </main>
 
@@ -492,6 +571,9 @@
       const CRITICAL_CHANCE_PER_LEVEL = 0.05;
       const MAX_CRITICAL_CHANCE = 0.5;
       const MAX_BOSS_LEVEL = 1_000_000;
+      const MAX_DAILY_TERMINAL_HACKS = 3;
+      const TERMINAL_BASE_SEQUENCE_LENGTH = 3;
+      const TERMINAL_SYMBOLS = ["▲", "●", "■", "◆"];
       const BOSSES = ["Брандмауэр", "Троян", "Кибердракон", "Корневой вирус"];
       const RANDOM_EVENTS = [
         { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
@@ -505,6 +587,8 @@
         { id: "thousand-taps", title: "Легенда хакеров", description: "Нажми на кнопку добычи 1 000 раз", reward: 500, unlocked: (game) => game.totalTaps >= 1000 },
         { id: "first-boss", title: "Первый вирус", description: "Победи первого кибербосса", reward: 250, unlocked: (game) => game.bossLevel >= 2 },
         { id: "boss-hunter", title: "Охотник на боссов", description: "Победи 10 кибербоссов", reward: 1500, unlocked: (game) => game.bossLevel >= 11 },
+        { id: "first-terminal-hack", title: "Доступ получен", description: "Успешно взломай терминал", reward: 250, unlocked: (game) => game.terminalHacksTotal >= 1 },
+        { id: "terminal-expert", title: "Оператор", description: "Успешно взломай терминал 20 раз", reward: 1000, unlocked: (game) => game.terminalHacksTotal >= 20 },
       ];
       const defaultState = {
         balance: 0,
@@ -526,12 +610,20 @@
         lastActiveAt: 0,
         bossLevel: 1,
         bossHealth: 0,
+        terminalDate: "",
+        terminalWins: 0,
+        terminalHacksTotal: 0,
       };
       let state = loadState();
       let activeEvent = null;
       let isReady = false;
       let offlineReward = 0;
       let loginReward = 0;
+      let terminalInProgress = false;
+      let terminalAcceptingInput = false;
+      let terminalRewardEligible = false;
+      let terminalSequence = [];
+      let terminalInputIndex = 0;
 
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
@@ -542,8 +634,10 @@
       const dailyBonusButton = document.getElementById("daily-bonus");
       const screens = Array.from(document.querySelectorAll(".screen"));
       const screenTabs = Array.from(document.querySelectorAll(".tab-button"));
-      const tasksTab = screenTabs.find((tab) => tab.dataset.screen === "tasks-screen");
-      const bossTab = screenTabs.find((tab) => tab.dataset.screen === "boss-screen");
+      const terminalKeys = Array.from(document.querySelectorAll(".terminal-key"));
+      const terminalStartButton = document.getElementById("terminal-start");
+      const terminalProgressEl = document.getElementById("terminal-progress");
+      const terminalStatusEl = document.getElementById("terminal-status");
       const bossTitle = document.getElementById("boss-title");
       const bossLevelEl = document.getElementById("boss-level");
       const bossHealthEl = document.getElementById("boss-health");
@@ -624,6 +718,9 @@
             ),
             safeBalance(saved.bossHealth),
           ),
+          terminalDate: validDateKey(saved.terminalDate) ? saved.terminalDate : "",
+          terminalWins: Math.min(MAX_DAILY_TERMINAL_HACKS, safeCount(saved.terminalWins)),
+          terminalHacksTotal: safeCount(saved.terminalHacksTotal),
         };
       }
 
@@ -641,8 +738,17 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
 
+      function refreshDailyTerminalHacks() {
+        const today = todayKey();
+        if (state.terminalDate === today) return;
+        state.terminalDate = today;
+        state.terminalWins = 0;
+        saveState();
+      }
+
       function applySessionRewards() {
         refreshDailyTask(false);
+        refreshDailyTerminalHacks();
         const today = todayKey();
         if (state.lastLoginDate !== today) {
           const previous = Date.parse(`${state.lastLoginDate}T12:00:00`);
@@ -677,6 +783,90 @@
           state.achievements.push(achievement.id);
           state.balance += achievement.reward;
         });
+      }
+
+      function updateTerminalUI() {
+        refreshDailyTerminalHacks();
+        const remainingRewardedHacks = MAX_DAILY_TERMINAL_HACKS - state.terminalWins;
+        const nextReward = 150 + state.terminalWins * 100;
+        terminalProgressEl.textContent = remainingRewardedHacks > 0
+          ? `Наградных взломов сегодня: ${state.terminalWins}/${MAX_DAILY_TERMINAL_HACKS}. Следующая награда: +${nextReward} BTC.`
+          : `Все ${MAX_DAILY_TERMINAL_HACKS} награды получены. Можно продолжать тренироваться без BTC.`;
+        terminalStartButton.disabled = terminalInProgress;
+        terminalStartButton.textContent = terminalInProgress
+          ? "Запоминай последовательность…"
+          : remainingRewardedHacks > 0
+            ? `Начать взлом · +${nextReward} BTC`
+            : "Тренироваться без награды";
+        terminalKeys.forEach((key) => {
+          key.disabled = !terminalAcceptingInput;
+        });
+      }
+
+      function wait(milliseconds) {
+        return new Promise((resolve) => setTimeout(resolve, milliseconds));
+      }
+
+      async function startTerminalHack() {
+        if (!isReady || terminalInProgress) return;
+        refreshDailyTerminalHacks();
+        terminalRewardEligible = state.terminalWins < MAX_DAILY_TERMINAL_HACKS;
+        const sequenceLength = TERMINAL_BASE_SEQUENCE_LENGTH + Math.min(state.terminalWins, 2);
+        terminalSequence = Array.from(
+          { length: sequenceLength },
+          () => TERMINAL_SYMBOLS[Math.floor(Math.random() * TERMINAL_SYMBOLS.length)],
+        );
+        terminalInputIndex = 0;
+        terminalInProgress = true;
+        terminalAcceptingInput = false;
+        terminalStatusEl.textContent = `Запомни последовательность из ${sequenceLength} знаков.`;
+        updateTerminalUI();
+
+        for (const symbol of terminalSequence) {
+          const key = terminalKeys.find((button) => button.dataset.symbol === symbol);
+          key.classList.add("lit");
+          await wait(550);
+          key.classList.remove("lit");
+          await wait(250);
+        }
+
+        terminalAcceptingInput = true;
+        terminalStatusEl.textContent = "Теперь повтори последовательность.";
+        updateTerminalUI();
+      }
+
+      function enterTerminalSymbol(event) {
+        if (!terminalAcceptingInput) return;
+        const symbol = event.currentTarget.dataset.symbol;
+        if (symbol !== terminalSequence[terminalInputIndex]) {
+          terminalInProgress = false;
+          terminalAcceptingInput = false;
+          terminalStatusEl.textContent = "Неверно! Попробуй ещё раз — попытка не потрачена.";
+          updateTerminalUI();
+          return;
+        }
+
+        terminalInputIndex++;
+        if (terminalInputIndex < terminalSequence.length) return;
+
+        terminalInProgress = false;
+        terminalAcceptingInput = false;
+        if (terminalRewardEligible) {
+          const reward = 150 + state.terminalWins * 100;
+          state.terminalWins++;
+          state.terminalHacksTotal++;
+          state.balance += reward;
+          checkAchievements();
+          terminalStatusEl.textContent = `Терминал взломан! Награда +${reward} BTC.`;
+          if (window.Telegram?.WebApp?.HapticFeedback) {
+            window.Telegram.WebApp.HapticFeedback.notificationOccurred("success");
+          }
+        } else {
+          terminalStatusEl.textContent = "Тренировка завершена! Дневные награды уже получены.";
+        }
+
+        saveState();
+        updateUI();
       }
 
       function formatNumber(value) {
@@ -771,8 +961,6 @@
         dailyBonusButton.textContent = bonusClaimed
           ? "Ежедневный бонус получен — приходи завтра"
           : "🎁 Ежедневный бонус +100 BTC";
-        tasksTab.textContent = `Задания (${state.achievements.length}/${ACHIEVEMENTS.length})`;
-        bossTab.textContent = `Боссы (${state.bossLevel - 1})`;
         taskProgressEl.textContent = `Нажми на кнопку добычи ${DAILY_TASK_TARGET} раз сегодня: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
         claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
         claimTaskButton.textContent = state.dailyTaskClaimed
@@ -786,6 +974,7 @@
             ? "Перезапустить за +10% добычи"
             : `Нужно ещё ${formatNumber(Math.max(0, PRESTIGE_REQUIREMENT - state.balance))} BTC`;
         updateBossUI();
+        updateTerminalUI();
 
         ACHIEVEMENTS.forEach((achievement) => {
           let item = achievementList.querySelector(`[data-achievement="${achievement.id}"]`);
@@ -896,6 +1085,8 @@
         tab.addEventListener("click", () => switchScreen(tab.dataset.screen));
       });
       bossAttackButton.addEventListener("click", attackBoss);
+      terminalStartButton.addEventListener("click", startTerminalHack);
+      terminalKeys.forEach((key) => key.addEventListener("click", enterTerminalSymbol));
 
       prestigeButton.addEventListener("click", () => {
         if (!isReady || state.balance < PRESTIGE_REQUIREMENT || state.prestigeLevel >= 1000) return;
