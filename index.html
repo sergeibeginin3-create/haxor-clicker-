@@ -67,112 +67,11 @@
 
     #tab-bar {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
       padding: 8px 0 max(8px, env(safe-area-inset-bottom));
       border-top: 1px solid #29352d;
       background: rgba(8, 11, 9, 0.96);
-    }
-
-    #ai-screen {
-      grid-template-rows: auto minmax(0, 1fr) auto;
-      gap: 8px;
-    }
-
-    #ai-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px;
-    }
-
-    #ai-header h1 {
-      margin: 0;
-      font-size: 1.05rem;
-    }
-
-    #ai-clear {
-      border: 1px solid #29352d;
-      border-radius: 8px;
-      padding: 7px 9px;
-      color: #85a98f;
-      background: var(--panel-color);
-      font: inherit;
-      font-size: 0.72rem;
-      cursor: pointer;
-    }
-
-    #ai-messages {
-      min-height: 0;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 4px 8px;
-    }
-
-    .ai-message {
-      max-width: 88%;
-      border: 1px solid #29352d;
-      border-radius: 12px;
-      padding: 9px 11px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      line-height: 1.45;
-      font-size: 0.82rem;
-    }
-
-    .ai-message.user {
-      align-self: flex-end;
-      border-color: rgba(0, 255, 102, 0.55);
-      background: rgba(0, 255, 102, 0.09);
-    }
-
-    .ai-message.assistant {
-      align-self: flex-start;
-      color: #c7dccf;
-      background: rgba(255, 255, 255, 0.035);
-    }
-
-    .ai-message.error {
-      border-color: #a84c4c;
-      color: #ffaaaa;
-    }
-
-    #ai-composer {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 8px;
-      padding: 4px 8px 8px;
-    }
-
-    #ai-input {
-      min-width: 0;
-      resize: none;
-      max-height: 96px;
-      border: 1px solid #29352d;
-      border-radius: 10px;
-      padding: 10px;
-      color: #d8e8de;
-      background: #111712;
-      font: inherit;
-      font-size: 0.82rem;
-    }
-
-    #ai-send {
-      border: 1px solid var(--main-color);
-      border-radius: 10px;
-      padding: 0 13px;
-      color: var(--main-color);
-      background: rgba(0, 255, 102, 0.1);
-      font: inherit;
-      cursor: pointer;
-    }
-
-    #ai-send:disabled {
-      border-color: #29352d;
-      color: #66816e;
-      cursor: default;
     }
 
     .tab-button {
@@ -333,61 +232,6 @@
       text-align: center;
     }
 
-    #donate-screen .page-content {
-      max-width: 420px;
-      margin: 0 auto;
-    }
-
-    .donate-intro {
-      color: #a6c7af;
-      line-height: 1.55;
-    }
-
-    .donate-method {
-      margin-top: 14px;
-      border: 1px solid #29352d;
-      border-radius: 14px;
-      padding: 12px;
-      background: var(--panel-color);
-    }
-
-    .donate-method h2 {
-      margin: 0 0 10px;
-      font-size: 1rem;
-    }
-
-    .donate-options {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .donate-button,
-    #copy-ton-address {
-      min-height: 44px;
-      border: 1px solid #29352d;
-      border-radius: 10px;
-      color: var(--main-color);
-      background: rgba(0, 255, 102, 0.08);
-      font: inherit;
-      font-size: 0.78rem;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .donate-button:active,
-    #copy-ton-address:active {
-      transform: scale(0.97);
-    }
-
-    #donate-status {
-      min-height: 40px;
-      margin: 12px 0 0;
-      color: #f5d76e;
-      font-size: 0.76rem;
-      line-height: 1.4;
-      text-align: center;
-    }
 
     #ton-address {
       display: block;
@@ -715,56 +559,11 @@
       </div>
     </section>
 
-    <section id="donate-screen" class="screen page-screen" aria-labelledby="donate-title" hidden>
-      <div class="page-content">
-        <h1 id="donate-title">Поддержать проект</h1>
-        <p class="donate-intro">Донат добровольный и не влияет на баланс или игровые преимущества.</p>
-
-        <section class="donate-method" aria-labelledby="stars-title">
-          <h2 id="stars-title">Telegram Stars</h2>
-          <div class="donate-options">
-            <button class="donate-button" type="button" data-stars="50">50 ★</button>
-            <button class="donate-button" type="button" data-stars="100">100 ★</button>
-            <button class="donate-button" type="button" data-stars="250">250 ★</button>
-          </div>
-        </section>
-
-        <section class="donate-method" aria-labelledby="ton-title">
-          <h2 id="ton-title">TON / Gram</h2>
-          <div class="donate-options">
-            <button class="donate-button" type="button" data-ton="1">1 TON</button>
-            <button class="donate-button" type="button" data-ton="5">5 TON</button>
-            <button class="donate-button" type="button" data-ton="10">10 TON</button>
-          </div>
-          <code id="ton-address"></code>
-          <button id="copy-ton-address" type="button">Скопировать адрес TON</button>
-        </section>
-
-        <p id="donate-status" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section id="ai-screen" class="screen" aria-labelledby="ai-title" hidden>
-      <header id="ai-header">
-        <h1 id="ai-title">AI-помощник</h1>
-        <button id="ai-clear" type="button">Очистить</button>
-      </header>
-      <div id="ai-messages" role="log" aria-live="polite">
-        <div class="ai-message assistant">Привет! Можешь задать любой вопрос или попросить помочь с этим приложением.</div>
-      </div>
-      <form id="ai-composer">
-        <textarea id="ai-input" rows="1" maxlength="4000" placeholder="Напиши вопрос…" aria-label="Сообщение AI"></textarea>
-        <button id="ai-send" type="submit">Отправить</button>
-      </form>
-    </section>
-
     <nav id="tab-bar" aria-label="Основная навигация">
       <button class="tab-button" type="button" data-screen="home-screen" aria-controls="home-screen" aria-current="page">⌂ Дом</button>
       <button class="tab-button" type="button" data-screen="tasks-screen" aria-controls="tasks-screen">Задания</button>
       <button class="tab-button" type="button" data-screen="boss-screen" aria-controls="boss-screen">Боссы</button>
       <button class="tab-button" type="button" data-screen="terminal-screen" aria-controls="terminal-screen">Взлом</button>
-      <button class="tab-button" type="button" data-screen="donate-screen" aria-controls="donate-screen">Донат</button>
-      <button class="tab-button" type="button" data-screen="ai-screen" aria-controls="ai-screen">AI Чат</button>
     </nav>
   </main>
 
@@ -786,14 +585,6 @@
       const TERMINAL_BASE_SEQUENCE_LENGTH = 3;
       const TERMINAL_SYMBOLS = ["▲", "●", "■", "◆"];
       const BOSSES = ["Брандмауэр", "Троян", "Кибердракон", "Корневой вирус"];
-      const DONATION_CONFIG = {
-        starsInvoiceUrls: {
-          50: "",
-          100: "",
-          250: "",
-        },
-        tonAddress: "UQBVfjPoSrX6qkflaPoLkCcymwzkxc1azSh1X4czWIe5jyWJ",
-      };
       const RANDOM_EVENTS = [
         { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
         { id: "miner", message: "Ускорение майнинга! Добыча x2", duration: 20_000 },
@@ -843,8 +634,6 @@
       let terminalRewardEligible = false;
       let terminalSequence = [];
       let terminalInputIndex = 0;
-      let aiHistory = [];
-
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
       const randomEventEl = document.getElementById("random-event");
@@ -870,15 +659,6 @@
       const prestigeButton = document.getElementById("prestige-button");
       const achievementList = document.getElementById("achievement-list");
       const shopItems = Array.from(document.querySelectorAll(".item"));
-      const donateStatusEl = document.getElementById("donate-status");
-      const tonAddressEl = document.getElementById("ton-address");
-      const copyTonAddressButton = document.getElementById("copy-ton-address");
-      const aiMessagesEl = document.getElementById("ai-messages");
-      const aiInputEl = document.getElementById("ai-input");
-      const aiSendButton = document.getElementById("ai-send");
-      const aiComposer = document.getElementById("ai-composer");
-      const aiClearButton = document.getElementById("ai-clear");
-
       function todayKey() {
         const now = new Date();
         const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -1312,72 +1092,6 @@
       screenTabs.forEach((tab) => {
         tab.addEventListener("click", () => switchScreen(tab.dataset.screen));
       });
-      tonAddressEl.textContent = DONATION_CONFIG.tonAddress || "Адрес TON не настроен";
-      copyTonAddressButton.disabled = !DONATION_CONFIG.tonAddress;
-
-      document.querySelectorAll("[data-stars]").forEach((button) => {
-        button.addEventListener("click", () => {
-          const stars = button.dataset.stars;
-          const invoiceUrl = DONATION_CONFIG.starsInvoiceUrls[stars];
-
-          if (!invoiceUrl) {
-            donateStatusEl.textContent = "Для Telegram Stars нужна invoice-ссылка, созданная Telegram-ботом.";
-            return;
-          }
-
-          const webApp = window.Telegram?.WebApp;
-          if (typeof webApp?.openInvoice === "function") {
-            webApp.openInvoice(invoiceUrl, (status) => {
-              donateStatusEl.textContent = status === "paid"
-                ? "Спасибо за поддержку!"
-                : status === "cancelled"
-                  ? "Оплата отменена."
-                  : "Платёж не завершён.";
-              if (status === "paid" && webApp.HapticFeedback) {
-                webApp.HapticFeedback.notificationOccurred("success");
-              }
-            });
-          } else {
-            window.open(invoiceUrl, "_blank", "noopener,noreferrer");
-          }
-        });
-      });
-
-      document.querySelectorAll("[data-ton]").forEach((button) => {
-        button.addEventListener("click", () => {
-          const address = DONATION_CONFIG.tonAddress;
-          if (!address) {
-            donateStatusEl.textContent = "Укажите адрес TON кошелька в DONATION_CONFIG.";
-            return;
-          }
-
-          const amountTon = Number(button.dataset.ton);
-          if (!Number.isFinite(amountTon) || amountTon <= 0) {
-            donateStatusEl.textContent = "Некорректная сумма TON.";
-            return;
-          }
-
-          const amountNano = String(Math.round(amountTon * 1_000_000_000));
-          const comment = encodeURIComponent("Haxor Clicker donation");
-          const transferUrl = `https://app.tonkeeper.com/transfer/${encodeURIComponent(address)}?amount=${amountNano}&text=${comment}`;
-          donateStatusEl.textContent = `Открывается кошелёк для перевода ${amountTon} TON…`;
-          window.Telegram?.WebApp?.openLink
-            ? window.Telegram.WebApp.openLink(transferUrl)
-            : window.open(transferUrl, "_blank", "noopener,noreferrer");
-        });
-      });
-
-      copyTonAddressButton.addEventListener("click", async () => {
-        const address = DONATION_CONFIG.tonAddress;
-        if (!address) return;
-
-        try {
-          await navigator.clipboard.writeText(address);
-          donateStatusEl.textContent = "Адрес TON скопирован.";
-        } catch {
-          donateStatusEl.textContent = "Не удалось скопировать адрес. Скопируйте адрес вручную.";
-        }
-      });
       bossAttackButton.addEventListener("click", attackBoss);
       terminalStartButton.addEventListener("click", startTerminalHack);
       terminalKeys.forEach((key) => key.addEventListener("click", enterTerminalSymbol));
@@ -1501,69 +1215,6 @@
           saveState();
           updateUI();
         }
-      });
-
-      function appendAiMessage(role, text, extraClass = "") {
-        const message = document.createElement("div");
-        message.className = `ai-message ${role}${extraClass ? ` ${extraClass}` : ""}`;
-        message.textContent = text;
-        aiMessagesEl.appendChild(message);
-        aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
-        return message;
-      }
-
-      aiComposer.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const text = aiInputEl.value.trim();
-        if (!text || aiSendButton.disabled) return;
-
-        aiInputEl.value = "";
-        aiInputEl.style.height = "auto";
-        appendAiMessage("user", text);
-        aiHistory.push({ role: "user", content: text });
-
-        aiSendButton.disabled = true;
-        aiInputEl.disabled = true;
-        const pending = appendAiMessage("assistant", "Думаю…");
-
-        try {
-          const response = await fetch("/api/chat", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ messages: aiHistory }),
-          });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "Не удалось получить ответ");
-          pending.remove();
-          appendAiMessage("assistant", data.reply);
-          aiHistory.push({ role: "assistant", content: data.reply });
-          if (aiHistory.length > 24) aiHistory = aiHistory.slice(-24);
-        } catch (error) {
-          pending.classList.add("error");
-          pending.textContent = error.message;
-        } finally {
-          aiSendButton.disabled = false;
-          aiInputEl.disabled = false;
-          aiInputEl.focus();
-        }
-      });
-
-      aiInputEl.addEventListener("input", () => {
-        aiInputEl.style.height = "auto";
-        aiInputEl.style.height = `${Math.min(aiInputEl.scrollHeight, 96)}px`;
-      });
-
-      aiInputEl.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && !event.shiftKey) {
-          event.preventDefault();
-          aiComposer.requestSubmit();
-        }
-      });
-
-      aiClearButton.addEventListener("click", () => {
-        aiHistory = [];
-        aiMessagesEl.replaceChildren();
-        appendAiMessage("assistant", "История очищена. Чем могу помочь?");
       });
 
       window.addEventListener("pagehide", () => {
