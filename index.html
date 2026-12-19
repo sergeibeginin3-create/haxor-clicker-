@@ -52,6 +52,12 @@
       font-size: 0.85rem;
     }
 
+    #random-event {
+      min-height: 18px;
+      color: #f5d76e;
+      font-size: 0.72rem;
+    }
+
     #btc-count {
       margin: 4px 0 2px;
       font-size: clamp(2.2rem, 10vw, 3.2rem);
@@ -302,6 +308,7 @@
   <main class="app">
     <header id="header">
       <div id="income-rate">Добыча: 0/сек</div>
+      <div id="random-event" aria-live="polite">Случайные события скоро</div>
       <div id="btc-count">0</div>
       <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
       <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
@@ -345,6 +352,13 @@
       const STORAGE_KEY = "haxor-clicker-save-v1";
       const DAILY_TASK_TARGET = 50;
       const DAILY_TASK_REWARD = 200;
+      const RANDOM_EVENT_INTERVAL_MIN = 45_000;
+      const RANDOM_EVENT_INTERVAL_MAX = 90_000;
+      const RANDOM_EVENTS = [
+        { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
+        { id: "miner", message: "Ускорение майнинга! Добыча x2", duration: 20_000 },
+        { id: "wallet", message: "Найден кошелёк! +100 BTC", duration: 5_000, reward: 100 },
+      ];
       const ACHIEVEMENTS = [
         { id: "first-tap", title: "Первое нажатие", description: "Нажми на кнопку добычи один раз", reward: 50, unlocked: (game) => game.totalTaps >= 1 },
         { id: "hundred-taps", title: "Кликер", description: "Нажми на кнопку добычи 100 раз", reward: 250, unlocked: (game) => game.totalTaps >= 100 },
@@ -365,9 +379,11 @@
         achievements: [],
       };
       let state = loadState();
+      let activeEvent = null;
 
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
+      const randomEventEl = document.getElementById("random-event");
       const tapZone = document.getElementById("tap-zone");
       const dailyBonusButton = document.getElementById("daily-bonus");
       const progressButton = document.getElementById("progress-button");
@@ -441,10 +457,35 @@
         return `${scaled.toFixed(scaled >= 100 ? 0 : 1)}${units[unit]}`;
       }
 
+      function isEventActive(id) {
+        return activeEvent?.id === id && activeEvent.endsAt > Date.now();
+      }
+
+      function scheduleRandomEvent() {
+        const delay = RANDOM_EVENT_INTERVAL_MIN
+          + Math.random() * (RANDOM_EVENT_INTERVAL_MAX - RANDOM_EVENT_INTERVAL_MIN);
+        setTimeout(triggerRandomEvent, delay);
+      }
+
+      function triggerRandomEvent() {
+        const event = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+        activeEvent = { ...event, endsAt: Date.now() + event.duration };
+        if (event.reward) state.balance += event.reward;
+        saveState();
+        updateUI();
+        scheduleRandomEvent();
+      }
+
       function updateUI() {
         refreshDailyTask();
         balanceEl.textContent = formatNumber(state.balance);
-        incomeEl.textContent = `Добыча: ${formatNumber(state.income)}/сек`;
+        const incomeMultiplier = isEventActive("miner") ? 2 : 1;
+        incomeEl.textContent = `Добыча: ${formatNumber(state.income * incomeMultiplier)}/сек`;
+        const eventTimeLeft = activeEvent ? Math.ceil((activeEvent.endsAt - Date.now()) / 1000) : 0;
+        randomEventEl.textContent = eventTimeLeft > 0
+          ? `⚡ ${activeEvent.message} (${eventTimeLeft} сек.)`
+          : "Случайные события скоро";
+        if (eventTimeLeft <= 0) activeEvent = null;
         const bonusClaimed = state.lastDailyBonus === todayKey();
         dailyBonusButton.disabled = bonusClaimed;
         dailyBonusButton.textContent = bonusClaimed
@@ -524,7 +565,8 @@
       });
 
       function mine(event) {
-        state.balance += state.tapPower;
+        const tapGain = state.tapPower * (isEventActive("click") ? 2 : 1);
+        state.balance += tapGain;
         state.totalTaps++;
         if (state.dailyTaskProgress < DAILY_TASK_TARGET) state.dailyTaskProgress++;
         checkAchievements();
@@ -537,7 +579,7 @@
 
         const pop = document.createElement("span");
         pop.className = "pop";
-        pop.textContent = `+${formatNumber(state.tapPower)}`;
+        pop.textContent = `+${formatNumber(tapGain)}`;
         const rect = tapZone.getBoundingClientRect();
         const clientX = event?.clientX ?? rect.left + rect.width / 2;
         const clientY = event?.clientY ?? rect.top + rect.height / 2;
@@ -577,7 +619,7 @@
 
       setInterval(() => {
         if (state.income > 0) {
-          state.balance += state.income;
+          state.balance += state.income * (isEventActive("miner") ? 2 : 1);
           saveState();
         }
         updateUI();
@@ -588,6 +630,7 @@
       checkAchievements();
       saveState();
       updateUI();
+      scheduleRandomEvent();
     })();
   </script>
 </body>
