@@ -59,16 +59,15 @@
     }
 
     #login-streak,
-    #offline-reward,
-    #cloud-status {
-      min-height: 16px;
+    #cloud-status,
+    #session-reward {
+      min-height: 17px;
       font-size: 0.7rem;
     }
 
     #login-streak { color: #f5d76e; }
-    #offline-reward { color: var(--main-color); }
     #cloud-status { color: #85a98f; }
-    #cloud-status.error { color: #ff8a80; }
+    #session-reward { color: var(--main-color); }
 
     #btc-count {
       margin: 4px 0 2px;
@@ -171,6 +170,31 @@
     }
 
     #claim-task:disabled {
+      border-color: #29352d;
+      color: #85a98f;
+      background: var(--panel-color);
+      cursor: default;
+    }
+
+    #prestige-progress {
+      margin: 0 0 10px;
+      color: #b7d5c0;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    #prestige-button {
+      border: 1px solid #f5d76e;
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #f5d76e;
+      background: rgba(245, 215, 110, 0.08);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    #prestige-button:disabled {
       border-color: #29352d;
       color: #85a98f;
       background: var(--panel-color);
@@ -321,9 +345,9 @@
     <header id="header">
       <div id="income-rate">Добыча: 0/сек</div>
       <div id="random-event" aria-live="polite">Случайные события скоро</div>
-      <div id="login-streak"></div>
-      <div id="offline-reward" aria-live="polite"></div>
-      <div id="cloud-status" aria-live="polite"></div>
+      <div id="login-streak" aria-live="polite">🔥 Серия входов: 0 дней</div>
+      <div id="cloud-status" aria-live="polite">Облако: проверка</div>
+      <div id="session-reward" aria-live="polite"></div>
       <div id="btc-count">0</div>
       <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
       <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
@@ -343,6 +367,14 @@
         <span class="item-info"><b>Майнер</b><span>+1 / сек</span></span>
         <span class="price">50 BTC</span>
       </button>
+      <button class="item" type="button" data-upgrade="critical">
+        <span class="item-info"><b>Критический взлом</b><span>+5% шанс x2 к клику</span></span>
+        <span class="price">500 BTC</span>
+      </button>
+      <button class="item" type="button" data-upgrade="super-miner">
+        <span class="item-info"><b>Сверхмайнер</b><span>+5 BTC / сек</span></span>
+        <span class="price">750 BTC</span>
+      </button>
     </section>
   </main>
 
@@ -353,6 +385,11 @@
         <h3 id="task-title">Ежедневное задание</h3>
         <p id="task-progress"></p>
         <button id="claim-task" type="button"></button>
+      </section>
+      <section aria-labelledby="prestige-title">
+        <h3 id="prestige-title">Престиж</h3>
+        <p id="prestige-progress"></p>
+        <button id="prestige-button" type="button"></button>
       </section>
       <section aria-labelledby="achievement-title">
         <h3 id="achievement-title">Достижения</h3>
@@ -367,13 +404,16 @@
       const STORAGE_KEY = "haxor-clicker-save-v1";
       const DAILY_TASK_TARGET = 50;
       const DAILY_TASK_REWARD = 200;
-      const DAILY_BONUS_BASE = 100;
-      const STREAK_BONUS_PER_DAY = 25;
-      const STREAK_BONUS_CAP = 250;
-      const MAX_OFFLINE_SECONDS = 8 * 60 * 60;
-      const CLOUD_SYNC_INTERVAL = 15_000;
       const RANDOM_EVENT_INTERVAL_MIN = 45_000;
       const RANDOM_EVENT_INTERVAL_MAX = 90_000;
+      const MAX_OFFLINE_SECONDS = 8 * 60 * 60;
+      const MAX_STREAK_REWARD = 200;
+      const PRESTIGE_REQUIREMENT = 100_000;
+      const PRESTIGE_BONUS = 0.1;
+      const CRITICAL_CHANCE_PER_LEVEL = 0.05;
+      const MAX_CRITICAL_CHANCE = 0.5;
+      const SUPABASE_URL = "";
+      const SUPABASE_ANON_KEY = "";
       const RANDOM_EVENTS = [
         { id: "click", message: "Суперклик! Нажатия дают x2", duration: 20_000 },
         { id: "miner", message: "Ускорение майнинга! Добыча x2", duration: 20_000 },
@@ -391,36 +431,43 @@
         income: 0,
         tapLevel: 0,
         minerLevel: 0,
+        criticalLevel: 0,
+        superMinerLevel: 0,
+        prestigeLevel: 0,
         lastDailyBonus: "",
         totalTaps: 0,
         dailyTaskDate: "",
         dailyTaskProgress: 0,
         dailyTaskClaimed: false,
         achievements: [],
-        loginStreak: 0,
         lastLoginDate: "",
+        loginStreak: 0,
         lastActiveAt: 0,
         updatedAt: 0,
       };
       let state = loadState();
       let activeEvent = null;
-      const cloudStorage = window.Telegram?.WebApp?.CloudStorage;
-      let cloudReady = false;
-      let cloudWriteQueue = Promise.resolve();
-      let cloudSaveTimer = null;
+      let isReady = false;
+      let cloudSyncTimer = null;
+      let cloudSyncInProgress = false;
+      let cloudSyncPending = false;
+      let offlineReward = 0;
+      let loginReward = 0;
 
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
       const randomEventEl = document.getElementById("random-event");
       const loginStreakEl = document.getElementById("login-streak");
-      const offlineRewardEl = document.getElementById("offline-reward");
       const cloudStatusEl = document.getElementById("cloud-status");
+      const sessionRewardEl = document.getElementById("session-reward");
       const tapZone = document.getElementById("tap-zone");
       const dailyBonusButton = document.getElementById("daily-bonus");
       const progressButton = document.getElementById("progress-button");
       const progressDialog = document.getElementById("progress-dialog");
       const taskProgressEl = document.getElementById("task-progress");
       const claimTaskButton = document.getElementById("claim-task");
+      const prestigeProgressEl = document.getElementById("prestige-progress");
+      const prestigeButton = document.getElementById("prestige-button");
       const achievementList = document.getElementById("achievement-list");
       const shopItems = Array.from(document.querySelectorAll(".item"));
 
@@ -431,174 +478,187 @@
         return `${now.getFullYear()}-${month}-${day}`;
       }
 
-      function normalizeState(saved) {
-        return {
-          ...defaultState,
-          ...saved,
-          totalTaps: Number.isSafeInteger(saved.totalTaps) && saved.totalTaps >= 0 ? saved.totalTaps : 0,
-          dailyTaskProgress: Number.isSafeInteger(saved.dailyTaskProgress)
-            ? Math.max(0, Math.min(DAILY_TASK_TARGET, saved.dailyTaskProgress))
-            : 0,
-          dailyTaskClaimed: saved.dailyTaskClaimed === true,
-          achievements: Array.isArray(saved.achievements)
-            ? saved.achievements.filter((id) => ACHIEVEMENTS.some((achievement) => achievement.id === id))
-            : [],
-          loginStreak: Number.isSafeInteger(saved.loginStreak) && saved.loginStreak >= 0 ? saved.loginStreak : 0,
-          lastLoginDate: typeof saved.lastLoginDate === "string" ? saved.lastLoginDate : "",
-          lastActiveAt: Number.isFinite(saved.lastActiveAt) && saved.lastActiveAt >= 0 ? saved.lastActiveAt : 0,
-          updatedAt: Number.isFinite(saved.updatedAt) && saved.updatedAt >= 0 ? saved.updatedAt : 0,
-        };
-      }
-
       function loadState() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (!saved || typeof saved !== "object" || Array.isArray(saved)) return { ...defaultState };
-
           return normalizeState(saved);
         } catch {
           return { ...defaultState };
         }
       }
 
-      function dayNumber(dateKey) {
-        const timestamp = Date.parse(`${dateKey}T00:00:00Z`);
-        return Number.isNaN(timestamp) ? NaN : Math.floor(timestamp / 86_400_000);
+      function safeCount(value, fallback = 0) {
+        return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
       }
 
-      function refreshLoginStreak() {
-        const today = todayKey();
-        if (!state.lastLoginDate) {
-          state.loginStreak = 1;
-          state.lastLoginDate = today;
-          return;
-        }
-
-        const daysSinceLogin = dayNumber(today) - dayNumber(state.lastLoginDate);
-        if (daysSinceLogin === 1) state.loginStreak++;
-        else if (daysSinceLogin > 1 || Number.isNaN(daysSinceLogin)) state.loginStreak = 1;
-        if (daysSinceLogin >= 0 || Number.isNaN(daysSinceLogin)) state.lastLoginDate = today;
+      function safeBalance(value) {
+        return typeof value === "number" && Number.isFinite(value) && value >= 0
+          ? Math.min(value, Number.MAX_SAFE_INTEGER)
+          : 0;
       }
 
-      function refreshDailyTask() {
+      function validDateKey(value) {
+        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const parsed = new Date(`${value}T12:00:00`);
+        const [year, month, day] = value.split("-").map(Number);
+        return Number.isFinite(parsed.getTime())
+          && parsed.getFullYear() === year
+          && parsed.getMonth() + 1 === month
+          && parsed.getDate() === day;
+      }
+
+      function normalizeState(saved) {
+        if (!saved || typeof saved !== "object" || Array.isArray(saved)) return { ...defaultState };
+        return {
+          ...defaultState,
+          balance: safeBalance(saved.balance),
+          tapPower: Math.max(1, safeCount(saved.tapPower, 1)),
+          income: safeCount(saved.income),
+          tapLevel: safeCount(saved.tapLevel),
+          minerLevel: safeCount(saved.minerLevel),
+          criticalLevel: Math.min(Math.floor(MAX_CRITICAL_CHANCE / CRITICAL_CHANCE_PER_LEVEL), safeCount(saved.criticalLevel)),
+          superMinerLevel: safeCount(saved.superMinerLevel),
+          prestigeLevel: Math.min(1000, safeCount(saved.prestigeLevel)),
+          lastDailyBonus: validDateKey(saved.lastDailyBonus) ? saved.lastDailyBonus : "",
+          totalTaps: safeCount(saved.totalTaps),
+          dailyTaskDate: validDateKey(saved.dailyTaskDate) ? saved.dailyTaskDate : "",
+          dailyTaskProgress: Math.min(DAILY_TASK_TARGET, safeCount(saved.dailyTaskProgress)),
+          dailyTaskClaimed: saved.dailyTaskClaimed === true,
+          achievements: Array.isArray(saved.achievements)
+            ? saved.achievements.filter((id) => ACHIEVEMENTS.some((achievement) => achievement.id === id))
+            : [],
+          lastLoginDate: validDateKey(saved.lastLoginDate) ? saved.lastLoginDate : "",
+          loginStreak: safeCount(saved.loginStreak),
+          lastActiveAt: safeCount(saved.lastActiveAt),
+          updatedAt: safeCount(saved.updatedAt),
+        };
+      }
+
+      function refreshDailyTask(save = true) {
         const today = todayKey();
         if (state.dailyTaskDate === today) return;
 
         state.dailyTaskDate = today;
         state.dailyTaskProgress = 0;
         state.dailyTaskClaimed = false;
-        saveState();
+        if (save) saveState();
       }
 
-      function saveState() {
-        state.lastActiveAt = Date.now();
-        state.updatedAt = state.lastActiveAt;
+      function saveState(syncCloud = true) {
+        state.updatedAt = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (!cloudReady || !cloudStorage) return;
-
-        if (cloudSaveTimer !== null) return;
-        cloudSaveTimer = setTimeout(() => {
-          cloudSaveTimer = null;
-          syncCloudState();
-        }, CLOUD_SYNC_INTERVAL);
+        if (syncCloud) scheduleCloudSync();
       }
 
-      function setCloudStatus(message, isError = false) {
+      function cloudConfigured() {
+        return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.Telegram?.WebApp?.initData);
+      }
+
+      function setCloudStatus(message) {
         cloudStatusEl.textContent = message;
-        cloudStatusEl.classList.toggle("error", isError);
       }
 
-      function cloudGetItem() {
-        return new Promise((resolve, reject) => {
-          cloudStorage.getItem(STORAGE_KEY, (error, value) => {
-            if (error) reject(error);
-            else resolve(value || "");
+      async function cloudRequest(action, save) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 6000);
+        try {
+          const response = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}/functions/v1/sync-save`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            },
+            body: JSON.stringify({ action, initData: window.Telegram.WebApp.initData, save }),
+            signal: controller.signal,
           });
-        });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+          return result;
+        } finally {
+          clearTimeout(timeout);
+        }
       }
 
-      function cloudSetItem(value) {
-        return new Promise((resolve, reject) => {
-          cloudStorage.setItem(STORAGE_KEY, value, (error) => {
-            if (error) reject(error);
-            else resolve();
-          });
-        });
-      }
-
-      function syncCloudState() {
-        const snapshot = JSON.stringify(state);
-        cloudWriteQueue = cloudWriteQueue
-          .then(() => cloudSetItem(snapshot))
-          .then(() => setCloudStatus("Облако: синхронизировано"))
-          .catch((error) => {
-            console.error("Не удалось сохранить прогресс в Telegram CloudStorage.", error);
-            setCloudStatus("Облачная синхронизация не удалась", true);
-          });
-      }
-
-      function applyOfflineEarnings() {
-        const now = Date.now();
-        const elapsedSeconds = state.lastActiveAt > 0 && now > state.lastActiveAt
-          ? Math.min(MAX_OFFLINE_SECONDS, Math.floor((now - state.lastActiveAt) / 1000))
-          : 0;
-        const earned = state.income * elapsedSeconds;
-        state.balance += earned;
-        state.lastActiveAt = now;
-        state.updatedAt = now;
-        if (earned > 0) offlineRewardEl.textContent = `Офлайн-добыча: +${formatNumber(earned)} BTC`;
-      }
-
-      function dailyBonusReward() {
-        const streakBonus = Math.min(Math.max(0, state.loginStreak - 1) * STREAK_BONUS_PER_DAY, STREAK_BONUS_CAP);
-        return DAILY_BONUS_BASE + streakBonus;
-      }
-
-      async function initializeGame() {
-        window.Telegram?.WebApp?.ready();
-        window.Telegram?.WebApp?.expand();
-
-        if (cloudStorage) {
-          setCloudStatus("Загрузка облачного сохранения...");
-          try {
-            const cloudValue = await cloudGetItem();
-            if (cloudValue) {
-              const cloudState = JSON.parse(cloudValue);
-              if (!cloudState || typeof cloudState !== "object" || Array.isArray(cloudState)) {
-                throw new Error("Некорректный формат облачного сохранения");
-              }
-              const normalizedCloudState = normalizeState(cloudState);
-              if (normalizedCloudState.updatedAt > state.updatedAt) state = normalizedCloudState;
-            }
-            cloudReady = true;
-            setCloudStatus("Облако Telegram подключено");
-          } catch (error) {
-            console.error("Не удалось загрузить прогресс из Telegram CloudStorage.", error);
-            setCloudStatus("Облачное сохранение недоступно — используется устройство", true);
-          }
-        } else {
-          setCloudStatus("Облако доступно при запуске игры в Telegram");
+      async function loadCloudSave() {
+        if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+          setCloudStatus("Облако: добавьте настройки Supabase");
+          return;
+        }
+        if (!window.Telegram?.WebApp?.initData) {
+          setCloudStatus("Облако: откройте игру через Telegram");
+          return;
         }
 
-        refreshLoginStreak();
-        applyOfflineEarnings();
-        refreshDailyTask();
-        checkAchievements();
-        saveState();
-        updateUI();
-        if (cloudReady) {
-          clearTimeout(cloudSaveTimer);
-          cloudSaveTimer = null;
-          syncCloudState();
-        }
-        scheduleRandomEvent();
-        setInterval(() => {
-          if (state.income > 0) {
-            state.balance += state.income * (isEventActive("miner") ? 2 : 1);
-            saveState();
+        setCloudStatus("Облако: загрузка...");
+        try {
+          const result = await cloudRequest("load");
+          const remoteState = result.save ? normalizeState(result.save) : null;
+          if (remoteState && remoteState.updatedAt > state.updatedAt) {
+            state = remoteState;
           }
-          updateUI();
-        }, 1000);
+          setCloudStatus("Облако: подключено");
+        } catch (error) {
+          setCloudStatus("Облако: ошибка загрузки");
+          console.error("Не удалось загрузить облачное сохранение:", error);
+        }
+      }
+
+      function scheduleCloudSync() {
+        if (!cloudConfigured()) return;
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(() => syncCloudSave(), 1500);
+      }
+
+      async function syncCloudSave() {
+        if (!cloudConfigured()) return;
+        if (cloudSyncInProgress) {
+          cloudSyncPending = true;
+          return;
+        }
+
+        cloudSyncInProgress = true;
+        cloudSyncPending = false;
+        setCloudStatus("Облако: сохранение...");
+        try {
+          await cloudRequest("save", state);
+          setCloudStatus("Облако: сохранено");
+        } catch (error) {
+          setCloudStatus("Облако: ошибка сохранения");
+          console.error("Не удалось сохранить игру в облако:", error);
+        } finally {
+          cloudSyncInProgress = false;
+          if (cloudSyncPending) scheduleCloudSync();
+        }
+      }
+
+      function applySessionRewards() {
+        refreshDailyTask(false);
+        const today = todayKey();
+        if (state.lastLoginDate !== today) {
+          const previous = Date.parse(`${state.lastLoginDate}T12:00:00`);
+          const current = Date.parse(`${today}T12:00:00`);
+          const dayGap = Number.isFinite(previous) ? Math.round((current - previous) / 86_400_000) : 0;
+          state.loginStreak = dayGap === 1 ? state.loginStreak + 1 : 1;
+          state.lastLoginDate = today;
+          loginReward = Math.min(50 + (state.loginStreak - 1) * 25, MAX_STREAK_REWARD);
+          state.balance += loginReward;
+        }
+
+        if (state.lastActiveAt > 0) {
+          const elapsedSeconds = Math.max(0, Math.floor((Date.now() - state.lastActiveAt) / 1000));
+          offlineReward = state.income * prestigeMultiplier() * Math.min(elapsedSeconds, MAX_OFFLINE_SECONDS);
+          state.balance += offlineReward;
+          state.lastActiveAt = 0;
+        }
+      }
+
+      function grantOfflineIncome() {
+        if (state.lastActiveAt <= 0) return;
+        const elapsedSeconds = Math.max(0, Math.floor((Date.now() - state.lastActiveAt) / 1000));
+        offlineReward = state.income * prestigeMultiplier() * Math.min(elapsedSeconds, MAX_OFFLINE_SECONDS);
+        state.balance += offlineReward;
+        state.lastActiveAt = 0;
       }
 
       function checkAchievements() {
@@ -611,7 +671,7 @@
       }
 
       function formatNumber(value) {
-        if (value < 1000) return Math.floor(value).toLocaleString("ru-RU");
+        if (value < 1000) return value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
         const units = [" тыс.", " млн", " млрд", " трлн"];
         let unit = -1;
         let scaled = value;
@@ -644,8 +704,18 @@
       function updateUI() {
         refreshDailyTask();
         balanceEl.textContent = formatNumber(state.balance);
-        loginStreakEl.textContent = `🔥 Серия входов: ${state.loginStreak} ${state.loginStreak === 1 ? "день" : state.loginStreak >= 2 && state.loginStreak <= 4 ? "дня" : "дней"}`;
-        const incomeMultiplier = isEventActive("miner") ? 2 : 1;
+        const streakWord = state.loginStreak % 10 === 1 && state.loginStreak % 100 !== 11
+          ? "день"
+          : state.loginStreak % 10 >= 2 && state.loginStreak % 10 <= 4
+            && (state.loginStreak % 100 < 12 || state.loginStreak % 100 > 14)
+            ? "дня"
+            : "дней";
+        loginStreakEl.textContent = `🔥 Серия входов: ${state.loginStreak} ${streakWord}`;
+        const rewards = [];
+        if (loginReward > 0) rewards.push(`серия +${formatNumber(loginReward)} BTC`);
+        if (offlineReward > 0) rewards.push(`офлайн +${formatNumber(offlineReward)} BTC`);
+        sessionRewardEl.textContent = rewards.length ? `Получено: ${rewards.join(" · ")}` : "";
+        const incomeMultiplier = (isEventActive("miner") ? 2 : 1) * prestigeMultiplier();
         incomeEl.textContent = `Добыча: ${formatNumber(state.income * incomeMultiplier)}/сек`;
         const eventTimeLeft = activeEvent ? Math.ceil((activeEvent.endsAt - Date.now()) / 1000) : 0;
         randomEventEl.textContent = eventTimeLeft > 0
@@ -656,13 +726,20 @@
         dailyBonusButton.disabled = bonusClaimed;
         dailyBonusButton.textContent = bonusClaimed
           ? "Ежедневный бонус получен — приходи завтра"
-          : `🎁 Ежедневный бонус +${formatNumber(dailyBonusReward())} BTC`;
+          : "🎁 Ежедневный бонус +100 BTC";
         progressButton.textContent = `Задания и достижения (${state.achievements.length}/${ACHIEVEMENTS.length})`;
         taskProgressEl.textContent = `Нажми на кнопку добычи ${DAILY_TASK_TARGET} раз сегодня: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
         claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
         claimTaskButton.textContent = state.dailyTaskClaimed
           ? "Награда за сегодня получена"
           : `Получить награду +${DAILY_TASK_REWARD} BTC`;
+        prestigeProgressEl.textContent = `Престижей: ${state.prestigeLevel} · Постоянный бонус: +${Math.round(state.prestigeLevel * PRESTIGE_BONUS * 100)}% к добыче. Для сброса накопи ${formatNumber(PRESTIGE_REQUIREMENT)} BTC: обнулятся баланс и уровни улучшений, но достижения и ежедневный прогресс сохранятся.`;
+        prestigeButton.disabled = state.balance < PRESTIGE_REQUIREMENT || state.prestigeLevel >= 1000;
+        prestigeButton.textContent = state.prestigeLevel >= 1000
+          ? "Достигнут предел престижа"
+          : state.balance >= PRESTIGE_REQUIREMENT
+            ? "Перезапустить за +10% добычи"
+            : `Нужно ещё ${formatNumber(Math.max(0, PRESTIGE_REQUIREMENT - state.balance))} BTC`;
 
         ACHIEVEMENTS.forEach((achievement) => {
           let item = achievementList.querySelector(`[data-achievement="${achievement.id}"]`);
@@ -692,11 +769,16 @@
         });
 
         shopItems.forEach((item) => {
-          const isTap = item.dataset.upgrade === "tap";
-          const cost = isTap ? tapCost() : minerCost();
-          item.classList.toggle("affordable", state.balance >= cost);
-          item.classList.toggle("disabled", state.balance < cost);
-          item.querySelector(".price").textContent = `${formatNumber(cost)} BTC`;
+          const upgrade = item.dataset.upgrade;
+          const isMaxed = upgrade === "critical"
+            && state.criticalLevel >= MAX_CRITICAL_CHANCE / CRITICAL_CHANCE_PER_LEVEL;
+          const cost = upgradeCost(upgrade);
+          const affordable = state.balance >= cost && !isMaxed;
+          item.classList.toggle("affordable", affordable);
+          item.classList.toggle("disabled", !affordable);
+          const price = item.querySelector(".price");
+          price.textContent = isMaxed ? "МАКС." : `${formatNumber(cost)} BTC`;
+          item.disabled = !affordable;
         });
       }
 
@@ -708,10 +790,53 @@
         return Math.floor(50 * Math.pow(1.85, state.minerLevel));
       }
 
-      progressButton.addEventListener("click", () => progressDialog.showModal());
+      function criticalCost() {
+        return Math.floor(500 * Math.pow(2.2, state.criticalLevel));
+      }
+
+      function superMinerCost() {
+        return Math.floor(750 * Math.pow(1.9, state.superMinerLevel));
+      }
+
+      function upgradeCost(upgrade) {
+        if (upgrade === "tap") return tapCost();
+        if (upgrade === "miner") return minerCost();
+        if (upgrade === "critical") return criticalCost();
+        if (upgrade === "super-miner") return superMinerCost();
+        return Number.MAX_SAFE_INTEGER;
+      }
+
+      function prestigeMultiplier() {
+        return 1 + state.prestigeLevel * PRESTIGE_BONUS;
+      }
+
+      prestigeButton.addEventListener("click", () => {
+        if (!isReady || state.balance < PRESTIGE_REQUIREMENT || state.prestigeLevel >= 1000) return;
+        if (!window.confirm(
+          `Сбросить баланс и уровни улучшений за постоянный бонус +10% к добыче? Престиж: ${state.prestigeLevel + 1}.`,
+        )) return;
+
+        state.balance = 0;
+        state.tapPower = 1;
+        state.income = 0;
+        state.tapLevel = 0;
+        state.minerLevel = 0;
+        state.criticalLevel = 0;
+        state.superMinerLevel = 0;
+        state.lastActiveAt = 0;
+        state.prestigeLevel++;
+        checkAchievements();
+        saveState();
+        updateUI();
+      });
+
+      progressButton.addEventListener("click", () => {
+        if (isReady) progressDialog.showModal();
+      });
       document.getElementById("close-progress").addEventListener("click", () => progressDialog.close());
 
       claimTaskButton.addEventListener("click", () => {
+        if (!isReady) return;
         refreshDailyTask();
         if (state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET) return;
 
@@ -722,16 +847,22 @@
       });
 
       dailyBonusButton.addEventListener("click", () => {
+        if (!isReady) return;
         if (state.lastDailyBonus === todayKey()) return;
 
-        state.balance += dailyBonusReward();
+        state.balance += 100;
         state.lastDailyBonus = todayKey();
         saveState();
         updateUI();
       });
 
       function mine(event) {
-        const tapGain = state.tapPower * (isEventActive("click") ? 2 : 1);
+        if (!isReady) return;
+        const criticalHit = Math.random() < state.criticalLevel * CRITICAL_CHANCE_PER_LEVEL;
+        const tapGain = state.tapPower
+          * prestigeMultiplier()
+          * (isEventActive("click") ? 2 : 1)
+          * (criticalHit ? 2 : 1);
         state.balance += tapGain;
         state.totalTaps++;
         if (state.dailyTaskProgress < DAILY_TASK_TARGET) state.dailyTaskProgress++;
@@ -745,7 +876,7 @@
 
         const pop = document.createElement("span");
         pop.className = "pop";
-        pop.textContent = `+${formatNumber(tapGain)}`;
+        pop.textContent = `${criticalHit ? "КРИТ! " : ""}+${formatNumber(tapGain)}`;
         const rect = tapZone.getBoundingClientRect();
         const clientX = event?.clientX ?? rect.left + rect.width / 2;
         const clientY = event?.clientY ?? rect.top + rect.height / 2;
@@ -765,17 +896,27 @@
 
       shopItems.forEach((item) => {
         item.addEventListener("click", () => {
-          const isTap = item.dataset.upgrade === "tap";
-          const cost = isTap ? tapCost() : minerCost();
+          if (!isReady) return;
+          const upgrade = item.dataset.upgrade;
+          if (
+            upgrade === "critical"
+            && state.criticalLevel >= MAX_CRITICAL_CHANCE / CRITICAL_CHANCE_PER_LEVEL
+          ) return;
+          const cost = upgradeCost(upgrade);
           if (state.balance < cost) return;
 
           state.balance -= cost;
-          if (isTap) {
+          if (upgrade === "tap") {
             state.tapLevel++;
             state.tapPower++;
-          } else {
+          } else if (upgrade === "miner") {
             state.minerLevel++;
             state.income++;
+          } else if (upgrade === "critical") {
+            state.criticalLevel++;
+          } else if (upgrade === "super-miner") {
+            state.superMinerLevel++;
+            state.income += 5;
           }
           checkAchievements();
           saveState();
@@ -783,7 +924,47 @@
         });
       });
 
-      initializeGame();
+      document.addEventListener("visibilitychange", () => {
+        if (!isReady) return;
+        if (document.visibilityState === "hidden") {
+          state.lastActiveAt = Date.now();
+          saveState(false);
+          syncCloudSave();
+        } else {
+          grantOfflineIncome();
+          saveState();
+          updateUI();
+        }
+      });
+
+      window.addEventListener("pagehide", () => {
+        if (!isReady) return;
+        state.lastActiveAt = Date.now();
+        saveState(false);
+        syncCloudSave();
+      });
+
+      window.Telegram?.WebApp?.ready();
+      window.Telegram?.WebApp?.expand();
+      async function initialize() {
+        await loadCloudSave();
+        applySessionRewards();
+        checkAchievements();
+        isReady = true;
+        saveState();
+        updateUI();
+        scheduleRandomEvent();
+        setInterval(() => {
+          if (!isReady) return;
+          if (document.visibilityState === "visible" && state.income > 0) {
+            state.balance += state.income * prestigeMultiplier() * (isEventActive("miner") ? 2 : 1);
+            saveState(false);
+          }
+          updateUI();
+        }, 1000);
+        setInterval(() => syncCloudSave(), 30_000);
+      }
+      initialize();
     })();
   </script>
 </body>

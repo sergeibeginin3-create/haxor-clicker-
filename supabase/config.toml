@@ -1,0 +1,2 @@
+[functions.sync-save]
+verify_jwt = false
