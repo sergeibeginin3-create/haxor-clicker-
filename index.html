@@ -58,6 +58,18 @@
       font-size: 0.72rem;
     }
 
+    #login-streak,
+    #offline-reward,
+    #cloud-status {
+      min-height: 16px;
+      font-size: 0.7rem;
+    }
+
+    #login-streak { color: #f5d76e; }
+    #offline-reward { color: var(--main-color); }
+    #cloud-status { color: #85a98f; }
+    #cloud-status.error { color: #ff8a80; }
+
     #btc-count {
       margin: 4px 0 2px;
       font-size: clamp(2.2rem, 10vw, 3.2rem);
@@ -309,6 +321,9 @@
     <header id="header">
       <div id="income-rate">Добыча: 0/сек</div>
       <div id="random-event" aria-live="polite">Случайные события скоро</div>
+      <div id="login-streak"></div>
+      <div id="offline-reward" aria-live="polite"></div>
+      <div id="cloud-status" aria-live="polite"></div>
       <div id="btc-count">0</div>
       <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
       <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
@@ -352,6 +367,11 @@
       const STORAGE_KEY = "haxor-clicker-save-v1";
       const DAILY_TASK_TARGET = 50;
       const DAILY_TASK_REWARD = 200;
+      const DAILY_BONUS_BASE = 100;
+      const STREAK_BONUS_PER_DAY = 25;
+      const STREAK_BONUS_CAP = 250;
+      const MAX_OFFLINE_SECONDS = 8 * 60 * 60;
+      const CLOUD_SYNC_INTERVAL = 15_000;
       const RANDOM_EVENT_INTERVAL_MIN = 45_000;
       const RANDOM_EVENT_INTERVAL_MAX = 90_000;
       const RANDOM_EVENTS = [
@@ -377,13 +397,24 @@
         dailyTaskProgress: 0,
         dailyTaskClaimed: false,
         achievements: [],
+        loginStreak: 0,
+        lastLoginDate: "",
+        lastActiveAt: 0,
+        updatedAt: 0,
       };
       let state = loadState();
       let activeEvent = null;
+      const cloudStorage = window.Telegram?.WebApp?.CloudStorage;
+      let cloudReady = false;
+      let cloudWriteQueue = Promise.resolve();
+      let cloudSaveTimer = null;
 
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
       const randomEventEl = document.getElementById("random-event");
+      const loginStreakEl = document.getElementById("login-streak");
+      const offlineRewardEl = document.getElementById("offline-reward");
+      const cloudStatusEl = document.getElementById("cloud-status");
       const tapZone = document.getElementById("tap-zone");
       const dailyBonusButton = document.getElementById("daily-bonus");
       const progressButton = document.getElementById("progress-button");
@@ -400,26 +431,53 @@
         return `${now.getFullYear()}-${month}-${day}`;
       }
 
+      function normalizeState(saved) {
+        return {
+          ...defaultState,
+          ...saved,
+          totalTaps: Number.isSafeInteger(saved.totalTaps) && saved.totalTaps >= 0 ? saved.totalTaps : 0,
+          dailyTaskProgress: Number.isSafeInteger(saved.dailyTaskProgress)
+            ? Math.max(0, Math.min(DAILY_TASK_TARGET, saved.dailyTaskProgress))
+            : 0,
+          dailyTaskClaimed: saved.dailyTaskClaimed === true,
+          achievements: Array.isArray(saved.achievements)
+            ? saved.achievements.filter((id) => ACHIEVEMENTS.some((achievement) => achievement.id === id))
+            : [],
+          loginStreak: Number.isSafeInteger(saved.loginStreak) && saved.loginStreak >= 0 ? saved.loginStreak : 0,
+          lastLoginDate: typeof saved.lastLoginDate === "string" ? saved.lastLoginDate : "",
+          lastActiveAt: Number.isFinite(saved.lastActiveAt) && saved.lastActiveAt >= 0 ? saved.lastActiveAt : 0,
+          updatedAt: Number.isFinite(saved.updatedAt) && saved.updatedAt >= 0 ? saved.updatedAt : 0,
+        };
+      }
+
       function loadState() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
           if (!saved || typeof saved !== "object" || Array.isArray(saved)) return { ...defaultState };
 
-          return {
-            ...defaultState,
-            ...saved,
-            totalTaps: Number.isSafeInteger(saved.totalTaps) && saved.totalTaps >= 0 ? saved.totalTaps : 0,
-            dailyTaskProgress: Number.isSafeInteger(saved.dailyTaskProgress)
-              ? Math.max(0, Math.min(DAILY_TASK_TARGET, saved.dailyTaskProgress))
-              : 0,
-            dailyTaskClaimed: saved.dailyTaskClaimed === true,
-            achievements: Array.isArray(saved.achievements)
-              ? saved.achievements.filter((id) => ACHIEVEMENTS.some((achievement) => achievement.id === id))
-              : [],
-          };
+          return normalizeState(saved);
         } catch {
           return { ...defaultState };
         }
+      }
+
+      function dayNumber(dateKey) {
+        const timestamp = Date.parse(`${dateKey}T00:00:00Z`);
+        return Number.isNaN(timestamp) ? NaN : Math.floor(timestamp / 86_400_000);
+      }
+
+      function refreshLoginStreak() {
+        const today = todayKey();
+        if (!state.lastLoginDate) {
+          state.loginStreak = 1;
+          state.lastLoginDate = today;
+          return;
+        }
+
+        const daysSinceLogin = dayNumber(today) - dayNumber(state.lastLoginDate);
+        if (daysSinceLogin === 1) state.loginStreak++;
+        else if (daysSinceLogin > 1 || Number.isNaN(daysSinceLogin)) state.loginStreak = 1;
+        if (daysSinceLogin >= 0 || Number.isNaN(daysSinceLogin)) state.lastLoginDate = today;
       }
 
       function refreshDailyTask() {
@@ -433,7 +491,114 @@
       }
 
       function saveState() {
+        state.lastActiveAt = Date.now();
+        state.updatedAt = state.lastActiveAt;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (!cloudReady || !cloudStorage) return;
+
+        if (cloudSaveTimer !== null) return;
+        cloudSaveTimer = setTimeout(() => {
+          cloudSaveTimer = null;
+          syncCloudState();
+        }, CLOUD_SYNC_INTERVAL);
+      }
+
+      function setCloudStatus(message, isError = false) {
+        cloudStatusEl.textContent = message;
+        cloudStatusEl.classList.toggle("error", isError);
+      }
+
+      function cloudGetItem() {
+        return new Promise((resolve, reject) => {
+          cloudStorage.getItem(STORAGE_KEY, (error, value) => {
+            if (error) reject(error);
+            else resolve(value || "");
+          });
+        });
+      }
+
+      function cloudSetItem(value) {
+        return new Promise((resolve, reject) => {
+          cloudStorage.setItem(STORAGE_KEY, value, (error) => {
+            if (error) reject(error);
+            else resolve();
+          });
+        });
+      }
+
+      function syncCloudState() {
+        const snapshot = JSON.stringify(state);
+        cloudWriteQueue = cloudWriteQueue
+          .then(() => cloudSetItem(snapshot))
+          .then(() => setCloudStatus("Облако: синхронизировано"))
+          .catch((error) => {
+            console.error("Не удалось сохранить прогресс в Telegram CloudStorage.", error);
+            setCloudStatus("Облачная синхронизация не удалась", true);
+          });
+      }
+
+      function applyOfflineEarnings() {
+        const now = Date.now();
+        const elapsedSeconds = state.lastActiveAt > 0 && now > state.lastActiveAt
+          ? Math.min(MAX_OFFLINE_SECONDS, Math.floor((now - state.lastActiveAt) / 1000))
+          : 0;
+        const earned = state.income * elapsedSeconds;
+        state.balance += earned;
+        state.lastActiveAt = now;
+        state.updatedAt = now;
+        if (earned > 0) offlineRewardEl.textContent = `Офлайн-добыча: +${formatNumber(earned)} BTC`;
+      }
+
+      function dailyBonusReward() {
+        const streakBonus = Math.min(Math.max(0, state.loginStreak - 1) * STREAK_BONUS_PER_DAY, STREAK_BONUS_CAP);
+        return DAILY_BONUS_BASE + streakBonus;
+      }
+
+      async function initializeGame() {
+        window.Telegram?.WebApp?.ready();
+        window.Telegram?.WebApp?.expand();
+
+        if (cloudStorage) {
+          setCloudStatus("Загрузка облачного сохранения...");
+          try {
+            const cloudValue = await cloudGetItem();
+            if (cloudValue) {
+              const cloudState = JSON.parse(cloudValue);
+              if (!cloudState || typeof cloudState !== "object" || Array.isArray(cloudState)) {
+                throw new Error("Некорректный формат облачного сохранения");
+              }
+              const normalizedCloudState = normalizeState(cloudState);
+              if (normalizedCloudState.updatedAt > state.updatedAt) state = normalizedCloudState;
+            }
+            cloudReady = true;
+            setCloudStatus("Облако Telegram подключено");
+          } catch (error) {
+            console.error("Не удалось загрузить прогресс из Telegram CloudStorage.", error);
+            setCloudStatus("Облачное сохранение недоступно — используется устройство", true);
+          }
+        } else {
+          setCloudStatus("Облако доступно при запуске игры в Telegram");
+        }
+
+        refreshLoginStreak();
+        applyOfflineEarnings();
+        refreshDailyTask();
+        checkAchievements();
+        saveState();
+        updateUI();
+        if (cloudReady) {
+          clearTimeout(cloudSaveTimer);
+          cloudSaveTimer = null;
+          syncCloudState();
+        }
+        scheduleRandomEvent();
+        setInterval(() => {
+          if (state.income > 0) {
+            state.balance += state.income * (isEventActive("miner") ? 2 : 1);
+            saveState();
+          }
+          updateUI();
+        }, 1000);
       }
 
       function checkAchievements() {
@@ -479,6 +644,7 @@
       function updateUI() {
         refreshDailyTask();
         balanceEl.textContent = formatNumber(state.balance);
+        loginStreakEl.textContent = `🔥 Серия входов: ${state.loginStreak} ${state.loginStreak === 1 ? "день" : state.loginStreak >= 2 && state.loginStreak <= 4 ? "дня" : "дней"}`;
         const incomeMultiplier = isEventActive("miner") ? 2 : 1;
         incomeEl.textContent = `Добыча: ${formatNumber(state.income * incomeMultiplier)}/сек`;
         const eventTimeLeft = activeEvent ? Math.ceil((activeEvent.endsAt - Date.now()) / 1000) : 0;
@@ -490,7 +656,7 @@
         dailyBonusButton.disabled = bonusClaimed;
         dailyBonusButton.textContent = bonusClaimed
           ? "Ежедневный бонус получен — приходи завтра"
-          : "🎁 Ежедневный бонус +100 BTC";
+          : `🎁 Ежедневный бонус +${formatNumber(dailyBonusReward())} BTC`;
         progressButton.textContent = `Задания и достижения (${state.achievements.length}/${ACHIEVEMENTS.length})`;
         taskProgressEl.textContent = `Нажми на кнопку добычи ${DAILY_TASK_TARGET} раз сегодня: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
         claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
@@ -558,7 +724,7 @@
       dailyBonusButton.addEventListener("click", () => {
         if (state.lastDailyBonus === todayKey()) return;
 
-        state.balance += 100;
+        state.balance += dailyBonusReward();
         state.lastDailyBonus = todayKey();
         saveState();
         updateUI();
@@ -617,20 +783,7 @@
         });
       });
 
-      setInterval(() => {
-        if (state.income > 0) {
-          state.balance += state.income * (isEventActive("miner") ? 2 : 1);
-          saveState();
-        }
-        updateUI();
-      }, 1000);
-
-      window.Telegram?.WebApp?.ready();
-      window.Telegram?.WebApp?.expand();
-      checkAchievements();
-      saveState();
-      updateUI();
-      scheduleRandomEvent();
+      initializeGame();
     })();
   </script>
 </body>
