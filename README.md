@@ -2,7 +2,7 @@
 
 Мини-игра для Telegram Web App.
 
-Открывай [index.html](./index.html) напрямую или публикуй содержимое репозитория через GitHub Pages.
+Открывай [index.html](./index.html) напрямую или публикуй содержимое репозитория через GitHub Pages. Для работы AI-чата используй Cloudflare deployment ниже.
 
 Игра разделена на четыре вкладки в нижней панели: «Дом» с добычей и магазином, «Задания» с ежедневной целью, престижем и достижениями, «Боссы» с отдельными боями, «Взлом» с мини-игрой на память.
 
@@ -26,15 +26,11 @@
 
 ## AI-помощник
 
-Приложение содержит вкладку AI-чата с серверным прокси для GitHub Models. Ключ не должен попадать в `index.html`.
+AI-чат использует Cloudflare Workers AI, без API-ключа модели в браузере. Чтобы опубликовать игру вместе с API:
 
-Запуск локально:
+1. Создай Cloudflare API Token с правами **Workers Scripts: Edit**, **Workers AI: Read** и **Account Settings: Read**.
+2. В GitHub открой **Settings → Secrets and variables → Actions** и добавь секреты `CF_API_TOKEN` и `CF_ACCOUNT_ID` из Cloudflare.
+3. Открой **Actions → Deploy game and AI to Cloudflare → Run workflow**.
+4. После успешного запуска открой Worker `haxor-clicker-ai` в Cloudflare → **Workers & Pages**. Его адрес будет опубликован в выводе workflow; там же будут доступны игра и работающий чат.
 
-```bash
-npm install
-GITHUB_TOKEN="ghp_..." npm start
-```
-
-Откройте `http://localhost:3000`.
-
-Для продакшена задайте переменные `GITHUB_TOKEN`, необязательно `AI_MODEL` (по умолчанию `openai/gpt-4o-mini`) и `AI_ENDPOINT` (по умолчанию GitHub Models endpoint).
+GitHub Pages остаётся статической версией и не может запускать API чата. Для локальной проверки самой игры можно запустить `npm start`; AI работает на опубликованном Cloudflare Worker.
