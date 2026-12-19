@@ -1,0 +1,13 @@
+{
+  "name": "haxor-clicker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Haxor Clicker Telegram Web App with GitHub Models chat",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

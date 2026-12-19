@@ -67,11 +67,112 @@
 
     #tab-bar {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px;
       padding: 8px 0 max(8px, env(safe-area-inset-bottom));
       border-top: 1px solid #29352d;
       background: rgba(8, 11, 9, 0.96);
+    }
+
+    #ai-screen {
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+
+    #ai-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px;
+    }
+
+    #ai-header h1 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    #ai-clear {
+      border: 1px solid #29352d;
+      border-radius: 8px;
+      padding: 7px 9px;
+      color: #85a98f;
+      background: var(--panel-color);
+      font: inherit;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    #ai-messages {
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 4px 8px;
+    }
+
+    .ai-message {
+      max-width: 88%;
+      border: 1px solid #29352d;
+      border-radius: 12px;
+      padding: 9px 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+      font-size: 0.82rem;
+    }
+
+    .ai-message.user {
+      align-self: flex-end;
+      border-color: rgba(0, 255, 102, 0.55);
+      background: rgba(0, 255, 102, 0.09);
+    }
+
+    .ai-message.assistant {
+      align-self: flex-start;
+      color: #c7dccf;
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .ai-message.error {
+      border-color: #a84c4c;
+      color: #ffaaaa;
+    }
+
+    #ai-composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      padding: 4px 8px 8px;
+    }
+
+    #ai-input {
+      min-width: 0;
+      resize: none;
+      max-height: 96px;
+      border: 1px solid #29352d;
+      border-radius: 10px;
+      padding: 10px;
+      color: #d8e8de;
+      background: #111712;
+      font: inherit;
+      font-size: 0.82rem;
+    }
+
+    #ai-send {
+      border: 1px solid var(--main-color);
+      border-radius: 10px;
+      padding: 0 13px;
+      color: var(--main-color);
+      background: rgba(0, 255, 102, 0.1);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    #ai-send:disabled {
+      border-color: #29352d;
+      color: #66816e;
+      cursor: default;
     }
 
     .tab-button {
@@ -643,12 +744,27 @@
       </div>
     </section>
 
+    <section id="ai-screen" class="screen" aria-labelledby="ai-title" hidden>
+      <header id="ai-header">
+        <h1 id="ai-title">AI-помощник</h1>
+        <button id="ai-clear" type="button">Очистить</button>
+      </header>
+      <div id="ai-messages" role="log" aria-live="polite">
+        <div class="ai-message assistant">Привет! Можешь задать любой вопрос или попросить помочь с этим приложением.</div>
+      </div>
+      <form id="ai-composer">
+        <textarea id="ai-input" rows="1" maxlength="4000" placeholder="Напиши вопрос…" aria-label="Сообщение AI"></textarea>
+        <button id="ai-send" type="submit">Отправить</button>
+      </form>
+    </section>
+
     <nav id="tab-bar" aria-label="Основная навигация">
       <button class="tab-button" type="button" data-screen="home-screen" aria-controls="home-screen" aria-current="page">⌂ Дом</button>
       <button class="tab-button" type="button" data-screen="tasks-screen" aria-controls="tasks-screen">Задания</button>
       <button class="tab-button" type="button" data-screen="boss-screen" aria-controls="boss-screen">Боссы</button>
       <button class="tab-button" type="button" data-screen="terminal-screen" aria-controls="terminal-screen">Взлом</button>
       <button class="tab-button" type="button" data-screen="donate-screen" aria-controls="donate-screen">Донат</button>
+      <button class="tab-button" type="button" data-screen="ai-screen" aria-controls="ai-screen">AI Чат</button>
     </nav>
   </main>
 
@@ -727,6 +843,7 @@
       let terminalRewardEligible = false;
       let terminalSequence = [];
       let terminalInputIndex = 0;
+      let aiHistory = [];
 
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
@@ -756,6 +873,11 @@
       const donateStatusEl = document.getElementById("donate-status");
       const tonAddressEl = document.getElementById("ton-address");
       const copyTonAddressButton = document.getElementById("copy-ton-address");
+      const aiMessagesEl = document.getElementById("ai-messages");
+      const aiInputEl = document.getElementById("ai-input");
+      const aiSendButton = document.getElementById("ai-send");
+      const aiComposer = document.getElementById("ai-composer");
+      const aiClearButton = document.getElementById("ai-clear");
 
       function todayKey() {
         const now = new Date();
@@ -1379,6 +1501,69 @@
           saveState();
           updateUI();
         }
+      });
+
+      function appendAiMessage(role, text, extraClass = "") {
+        const message = document.createElement("div");
+        message.className = `ai-message ${role}${extraClass ? ` ${extraClass}` : ""}`;
+        message.textContent = text;
+        aiMessagesEl.appendChild(message);
+        aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+        return message;
+      }
+
+      aiComposer.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const text = aiInputEl.value.trim();
+        if (!text || aiSendButton.disabled) return;
+
+        aiInputEl.value = "";
+        aiInputEl.style.height = "auto";
+        appendAiMessage("user", text);
+        aiHistory.push({ role: "user", content: text });
+
+        aiSendButton.disabled = true;
+        aiInputEl.disabled = true;
+        const pending = appendAiMessage("assistant", "Думаю…");
+
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messages: aiHistory }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Не удалось получить ответ");
+          pending.remove();
+          appendAiMessage("assistant", data.reply);
+          aiHistory.push({ role: "assistant", content: data.reply });
+          if (aiHistory.length > 24) aiHistory = aiHistory.slice(-24);
+        } catch (error) {
+          pending.classList.add("error");
+          pending.textContent = error.message;
+        } finally {
+          aiSendButton.disabled = false;
+          aiInputEl.disabled = false;
+          aiInputEl.focus();
+        }
+      });
+
+      aiInputEl.addEventListener("input", () => {
+        aiInputEl.style.height = "auto";
+        aiInputEl.style.height = `${Math.min(aiInputEl.scrollHeight, 96)}px`;
+      });
+
+      aiInputEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          aiComposer.requestSubmit();
+        }
+      });
+
+      aiClearButton.addEventListener("click", () => {
+        aiHistory = [];
+        aiMessagesEl.replaceChildren();
+        appendAiMessage("assistant", "История очищена. Чем могу помочь?");
       });
 
       window.addEventListener("pagehide", () => {

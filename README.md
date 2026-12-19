@@ -23,3 +23,18 @@
 Для Telegram Stars укажите invoice-ссылки для сумм 50, 100 и 250 Stars в `DONATION_CONFIG.starsInvoiceUrls` внутри `index.html`. Ссылки должны быть созданы Telegram-ботом через Bot API с `currency: "XTR"`; проверку успешной оплаты и выдачу наград необходимо выполнять на сервере бота.
 
 Для TON укажите адрес кошелька в `DONATION_CONFIG.tonAddress`. Кнопки открывают подготовленный перевод в TON Keeper через Web App API.
+
+## AI-помощник
+
+Приложение содержит вкладку AI-чата с серверным прокси для GitHub Models. Ключ не должен попадать в `index.html`.
+
+Запуск локально:
+
+```bash
+npm install
+GITHUB_TOKEN="ghp_..." npm start
+```
+
+Откройте `http://localhost:3000`.
+
+Для продакшена задайте переменные `GITHUB_TOKEN`, необязательно `AI_MODEL` (по умолчанию `openai/gpt-4o-mini`) и `AI_ENDPOINT` (по умолчанию GitHub Models endpoint).
