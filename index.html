@@ -86,6 +86,111 @@
       cursor: default;
     }
 
+    #progress-button {
+      display: block;
+      margin: 8px auto 0;
+      border: 1px solid #29352d;
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #b7d5c0;
+      background: var(--panel-color);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #progress-dialog {
+      width: min(420px, calc(100vw - 32px));
+      max-height: 80vh;
+      max-height: 80dvh;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid #29352d;
+      border-radius: 14px;
+      color: var(--main-color);
+      background: #080f0a;
+      font: inherit;
+    }
+
+    #progress-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.72);
+    }
+
+    .progress-content {
+      max-height: 80vh;
+      max-height: 80dvh;
+      padding: 18px;
+      overflow-y: auto;
+    }
+
+    .progress-content h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+    }
+
+    .progress-content h3 {
+      margin: 16px 0 8px;
+      font-size: 0.9rem;
+    }
+
+    #task-progress {
+      margin: 0 0 10px;
+      color: #b7d5c0;
+      font-size: 0.82rem;
+    }
+
+    #claim-task,
+    #close-progress {
+      border: 1px solid var(--main-color);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: var(--main-color);
+      background: rgba(0, 255, 102, 0.1);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    #claim-task:disabled {
+      border-color: #29352d;
+      color: #85a98f;
+      background: var(--panel-color);
+      cursor: default;
+    }
+
+    #achievement-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    #achievement-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid #29352d;
+      padding: 9px 0;
+      font-size: 0.76rem;
+    }
+
+    .achievement-description {
+      display: block;
+      margin-top: 3px;
+      color: #85a98f;
+      font-size: 0.68rem;
+    }
+
+    .achievement-status {
+      flex: 0 0 auto;
+      color: #85a98f;
+      text-align: right;
+    }
+
+    .achievement-status.unlocked {
+      color: var(--main-color);
+    }
+
     #tap-zone {
       position: relative;
       width: clamp(180px, 55vw, 220px);
@@ -200,6 +305,7 @@
       <div id="btc-count">0</div>
       <div class="subtitle">BITCOINS HACKED</div>
       <button id="daily-bonus" type="button">🎁 Daily bonus +100 BTC</button>
+      <button id="progress-button" type="button">Tasks & achievements</button>
     </header>
 
     <div id="tap-zone" role="button" tabindex="0" aria-label="Mine bitcoin">
@@ -218,16 +324,57 @@
     </section>
   </main>
 
+  <dialog id="progress-dialog" aria-labelledby="progress-title">
+    <div class="progress-content">
+      <h2 id="progress-title">Tasks & achievements</h2>
+      <section aria-labelledby="task-title">
+        <h3 id="task-title">Daily task</h3>
+        <p id="task-progress"></p>
+        <button id="claim-task" type="button"></button>
+      </section>
+      <section aria-labelledby="achievement-title">
+        <h3 id="achievement-title">Achievements</h3>
+        <ul id="achievement-list"></ul>
+      </section>
+      <button id="close-progress" type="button">Close</button>
+    </div>
+  </dialog>
+
   <script>
     (() => {
       const STORAGE_KEY = "haxor-clicker-save-v1";
-      const defaultState = { balance: 0, tapPower: 1, income: 0, tapLevel: 0, minerLevel: 0, lastDailyBonus: "" };
+      const DAILY_TASK_TARGET = 50;
+      const DAILY_TASK_REWARD = 200;
+      const ACHIEVEMENTS = [
+        { id: "first-tap", title: "First tap", description: "Tap the mining button once", reward: 50, unlocked: (game) => game.totalTaps >= 1 },
+        { id: "hundred-taps", title: "Clicker", description: "Tap the mining button 100 times", reward: 250, unlocked: (game) => game.totalTaps >= 100 },
+        { id: "first-miner", title: "Mining rig", description: "Buy your first miner", reward: 100, unlocked: (game) => game.minerLevel >= 1 },
+        { id: "thousand-taps", title: "Hacker legend", description: "Tap the mining button 1,000 times", reward: 500, unlocked: (game) => game.totalTaps >= 1000 },
+      ];
+      const defaultState = {
+        balance: 0,
+        tapPower: 1,
+        income: 0,
+        tapLevel: 0,
+        minerLevel: 0,
+        lastDailyBonus: "",
+        totalTaps: 0,
+        dailyTaskDate: "",
+        dailyTaskProgress: 0,
+        dailyTaskClaimed: false,
+        achievements: [],
+      };
       let state = loadState();
 
       const balanceEl = document.getElementById("btc-count");
       const incomeEl = document.getElementById("income-rate");
       const tapZone = document.getElementById("tap-zone");
       const dailyBonusButton = document.getElementById("daily-bonus");
+      const progressButton = document.getElementById("progress-button");
+      const progressDialog = document.getElementById("progress-dialog");
+      const taskProgressEl = document.getElementById("task-progress");
+      const claimTaskButton = document.getElementById("claim-task");
+      const achievementList = document.getElementById("achievement-list");
       const shopItems = Array.from(document.querySelectorAll(".item"));
 
       function todayKey() {
@@ -240,14 +387,46 @@
       function loadState() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          return saved && typeof saved === "object" ? { ...defaultState, ...saved } : { ...defaultState };
+          if (!saved || typeof saved !== "object" || Array.isArray(saved)) return { ...defaultState };
+
+          return {
+            ...defaultState,
+            ...saved,
+            totalTaps: Number.isSafeInteger(saved.totalTaps) && saved.totalTaps >= 0 ? saved.totalTaps : 0,
+            dailyTaskProgress: Number.isSafeInteger(saved.dailyTaskProgress)
+              ? Math.max(0, Math.min(DAILY_TASK_TARGET, saved.dailyTaskProgress))
+              : 0,
+            dailyTaskClaimed: saved.dailyTaskClaimed === true,
+            achievements: Array.isArray(saved.achievements)
+              ? saved.achievements.filter((id) => ACHIEVEMENTS.some((achievement) => achievement.id === id))
+              : [],
+          };
         } catch {
           return { ...defaultState };
         }
       }
 
+      function refreshDailyTask() {
+        const today = todayKey();
+        if (state.dailyTaskDate === today) return;
+
+        state.dailyTaskDate = today;
+        state.dailyTaskProgress = 0;
+        state.dailyTaskClaimed = false;
+        saveState();
+      }
+
       function saveState() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function checkAchievements() {
+        ACHIEVEMENTS.forEach((achievement) => {
+          if (state.achievements.includes(achievement.id) || !achievement.unlocked(state)) return;
+
+          state.achievements.push(achievement.id);
+          state.balance += achievement.reward;
+        });
       }
 
       function formatNumber(value) {
@@ -263,6 +442,7 @@
       }
 
       function updateUI() {
+        refreshDailyTask();
         balanceEl.textContent = formatNumber(state.balance);
         incomeEl.textContent = `Mining: ${formatNumber(state.income)}/sec`;
         const bonusClaimed = state.lastDailyBonus === todayKey();
@@ -270,6 +450,39 @@
         dailyBonusButton.textContent = bonusClaimed
           ? "Daily bonus claimed - come back tomorrow"
           : "🎁 Daily bonus +100 BTC";
+        progressButton.textContent = `Tasks & achievements (${state.achievements.length}/${ACHIEVEMENTS.length})`;
+        taskProgressEl.textContent = `Tap the mining button ${DAILY_TASK_TARGET} times today: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
+        claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
+        claimTaskButton.textContent = state.dailyTaskClaimed
+          ? "Reward collected today"
+          : `Claim reward +${DAILY_TASK_REWARD} BTC`;
+
+        ACHIEVEMENTS.forEach((achievement) => {
+          let item = achievementList.querySelector(`[data-achievement="${achievement.id}"]`);
+          if (!item) {
+            item = document.createElement("li");
+            item.dataset.achievement = achievement.id;
+
+            const info = document.createElement("span");
+            const title = document.createElement("strong");
+            const description = document.createElement("span");
+            description.className = "achievement-description";
+            info.append(title, description);
+            item.append(info);
+
+            const status = document.createElement("span");
+            status.className = "achievement-status";
+            item.append(status);
+            achievementList.append(item);
+          }
+
+          item.querySelector("strong").textContent = achievement.title;
+          item.querySelector(".achievement-description").textContent = achievement.description;
+          const unlocked = state.achievements.includes(achievement.id);
+          const status = item.querySelector(".achievement-status");
+          status.classList.toggle("unlocked", unlocked);
+          status.textContent = unlocked ? `Unlocked +${achievement.reward} BTC` : `Reward +${achievement.reward} BTC`;
+        });
 
         shopItems.forEach((item) => {
           const isTap = item.dataset.upgrade === "tap";
@@ -288,6 +501,19 @@
         return Math.floor(50 * Math.pow(1.85, state.minerLevel));
       }
 
+      progressButton.addEventListener("click", () => progressDialog.showModal());
+      document.getElementById("close-progress").addEventListener("click", () => progressDialog.close());
+
+      claimTaskButton.addEventListener("click", () => {
+        refreshDailyTask();
+        if (state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET) return;
+
+        state.balance += DAILY_TASK_REWARD;
+        state.dailyTaskClaimed = true;
+        saveState();
+        updateUI();
+      });
+
       dailyBonusButton.addEventListener("click", () => {
         if (state.lastDailyBonus === todayKey()) return;
 
@@ -299,6 +525,9 @@
 
       function mine(event) {
         state.balance += state.tapPower;
+        state.totalTaps++;
+        if (state.dailyTaskProgress < DAILY_TASK_TARGET) state.dailyTaskProgress++;
+        checkAchievements();
         saveState();
         updateUI();
 
@@ -340,6 +569,7 @@
             state.minerLevel++;
             state.income++;
           }
+          checkAchievements();
           saveState();
           updateUI();
         });
@@ -355,6 +585,8 @@
 
       window.Telegram?.WebApp?.ready();
       window.Telegram?.WebApp?.expand();
+      checkAchievements();
+      saveState();
       updateUI();
     })();
   </script>
