@@ -35,9 +35,61 @@
       height: 100dvh;
       margin: 0 auto;
       display: grid;
-      grid-template-rows: auto 1fr auto;
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+
+    .screen {
+      display: none;
+      min-height: 0;
+    }
+
+    .screen:not([hidden]) {
+      display: grid;
+    }
+
+    #home-screen {
+      grid-template-rows: auto minmax(0, 1fr) auto;
       align-items: center;
       gap: 12px;
+    }
+
+    .page-screen {
+      align-content: start;
+      overflow-y: auto;
+      padding: 10px 4px;
+      scrollbar-width: thin;
+    }
+
+    .page-content {
+      padding: 8px 8px 20px;
+    }
+
+    #tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+      border-top: 1px solid #29352d;
+      background: rgba(8, 11, 9, 0.96);
+    }
+
+    .tab-button {
+      min-height: 44px;
+      border: 1px solid #29352d;
+      border-radius: 10px;
+      color: #85a98f;
+      background: var(--panel-color);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tab-button[aria-current="page"] {
+      border-color: var(--main-color);
+      color: var(--main-color);
+      background: rgba(0, 255, 102, 0.1);
     }
 
     #header {
@@ -101,59 +153,12 @@
       cursor: default;
     }
 
-    #progress-button {
-      display: block;
-      margin: 8px auto 0;
-      border: 1px solid #29352d;
-      border-radius: 10px;
-      padding: 8px 12px;
-      color: #b7d5c0;
-      background: var(--panel-color);
-      font: inherit;
-      font-size: 0.78rem;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    #boss-button {
-      display: block;
-      margin: 8px auto 0;
-      border: 1px solid #e86bff;
-      border-radius: 10px;
-      padding: 8px 12px;
-      color: #f0a3ff;
-      background: rgba(232, 107, 255, 0.1);
-      font: inherit;
-      font-size: 0.78rem;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    #boss-dialog,
-    #progress-dialog {
-      width: min(420px, calc(100vw - 32px));
-      max-height: 80vh;
-      max-height: 80dvh;
-      padding: 0;
-      overflow: hidden;
+    .boss-content {
+      width: 100%;
       border: 1px solid #29352d;
       border-radius: 14px;
-      color: var(--main-color);
-      background: #080f0a;
-      font: inherit;
-    }
-
-    #boss-dialog::backdrop,
-    #progress-dialog::backdrop {
-      background: rgba(0, 0, 0, 0.72);
-    }
-
-    .progress-content,
-    .boss-content {
-      max-height: 80vh;
-      max-height: 80dvh;
       padding: 18px;
-      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.035);
     }
 
     .boss-content h2 {
@@ -197,12 +202,12 @@
       cursor: default;
     }
 
-    .progress-content h2 {
+    .page-content h1 {
       margin: 0 0 14px;
       font-size: 1.05rem;
     }
 
-    .progress-content h3 {
+    .page-content h2 {
       margin: 16px 0 8px;
       font-size: 0.9rem;
     }
@@ -213,9 +218,7 @@
       font-size: 0.82rem;
     }
 
-    #claim-task,
-    #close-progress,
-    #close-boss {
+    #claim-task {
       border: 1px solid var(--main-color);
       border-radius: 9px;
       padding: 8px 10px;
@@ -391,6 +394,9 @@
     }
 
     @media (max-height: 620px) {
+      .app { gap: 4px; }
+      #home-screen { gap: 6px; }
+      #header { padding-top: 6px; }
       #tap-zone { width: clamp(150px, 43vh, 190px); }
       .item { min-height: 66px; padding: 8px; }
       #shop { margin-bottom: 8px; }
@@ -399,74 +405,78 @@
 </head>
 <body>
   <main class="app">
-    <header id="header">
-      <div id="income-rate">Добыча: 0/сек</div>
-      <div id="random-event" aria-live="polite">Случайные события скоро</div>
-      <div id="login-streak" aria-live="polite">🔥 Серия входов: 0 дней</div>
-      <div id="session-reward" aria-live="polite"></div>
-      <div id="btc-count">0</div>
-      <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
-      <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
-      <button id="progress-button" type="button">Задания и достижения</button>
-      <button id="boss-button" type="button">⚔️ Бой с боссом</button>
-    </header>
+    <section id="home-screen" class="screen" aria-label="Дом">
+      <header id="header">
+        <div id="income-rate">Добыча: 0/сек</div>
+        <div id="random-event" aria-live="polite">Случайные события скоро</div>
+        <div id="login-streak" aria-live="polite">🔥 Серия входов: 0 дней</div>
+        <div id="session-reward" aria-live="polite"></div>
+        <div id="btc-count">0</div>
+        <div class="subtitle">ДОБЫТО БИТКОИНОВ</div>
+        <button id="daily-bonus" type="button">🎁 Ежедневный бонус +100 BTC</button>
+      </header>
 
-    <div id="tap-zone" role="button" tabindex="0" aria-label="Добывать биткоины">
-      <i>НАЖМИ<br>ДЛЯ ВЗЛОМА</i>
-    </div>
+      <div id="tap-zone" role="button" tabindex="0" aria-label="Добывать биткоины">
+        <i>НАЖМИ<br>ДЛЯ ВЗЛОМА</i>
+      </div>
 
-    <section id="shop" aria-label="Улучшения">
-      <button class="item" type="button" data-upgrade="tap">
-        <span class="item-info"><b>Автоклик</b><span>+1 за нажатие</span></span>
-        <span class="price">10 BTC</span>
-      </button>
-      <button class="item" type="button" data-upgrade="miner">
-        <span class="item-info"><b>Майнер</b><span>+1 / сек</span></span>
-        <span class="price">50 BTC</span>
-      </button>
-      <button class="item" type="button" data-upgrade="critical">
-        <span class="item-info"><b>Критический взлом</b><span>+5% шанс x2 к клику</span></span>
-        <span class="price">500 BTC</span>
-      </button>
-      <button class="item" type="button" data-upgrade="super-miner">
-        <span class="item-info"><b>Сверхмайнер</b><span>+5 BTC / сек</span></span>
-        <span class="price">750 BTC</span>
-      </button>
+      <section id="shop" aria-label="Улучшения">
+        <button class="item" type="button" data-upgrade="tap">
+          <span class="item-info"><b>Автоклик</b><span>+1 за нажатие</span></span>
+          <span class="price">10 BTC</span>
+        </button>
+        <button class="item" type="button" data-upgrade="miner">
+          <span class="item-info"><b>Майнер</b><span>+1 / сек</span></span>
+          <span class="price">50 BTC</span>
+        </button>
+        <button class="item" type="button" data-upgrade="critical">
+          <span class="item-info"><b>Критический взлом</b><span>+5% шанс x2 к клику</span></span>
+          <span class="price">500 BTC</span>
+        </button>
+        <button class="item" type="button" data-upgrade="super-miner">
+          <span class="item-info"><b>Сверхмайнер</b><span>+5 BTC / сек</span></span>
+          <span class="price">750 BTC</span>
+        </button>
+      </section>
     </section>
+
+    <section id="tasks-screen" class="screen page-screen" aria-labelledby="tasks-title" hidden>
+      <div class="page-content">
+        <h1 id="tasks-title">Задания и развитие</h1>
+        <section aria-labelledby="task-title">
+          <h2 id="task-title">Ежедневное задание</h2>
+          <p id="task-progress"></p>
+          <button id="claim-task" type="button"></button>
+        </section>
+        <section aria-labelledby="prestige-title">
+          <h2 id="prestige-title">Престиж</h2>
+          <p id="prestige-progress"></p>
+          <button id="prestige-button" type="button"></button>
+        </section>
+        <section aria-labelledby="achievement-title">
+          <h2 id="achievement-title">Достижения</h2>
+          <ul id="achievement-list"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section id="boss-screen" class="screen page-screen" aria-label="Боссы" hidden>
+      <div class="boss-content">
+        <h2 id="boss-title">Кибербосс</h2>
+        <p id="boss-level"></p>
+        <progress id="boss-health" max="100" value="100" aria-label="Здоровье босса"></progress>
+        <p id="boss-health-text"></p>
+        <button id="boss-attack" type="button">Атаковать</button>
+        <p id="boss-result" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <nav id="tab-bar" aria-label="Основная навигация">
+      <button class="tab-button" type="button" data-screen="home-screen" aria-controls="home-screen" aria-current="page">⌂ Дом</button>
+      <button class="tab-button" type="button" data-screen="tasks-screen" aria-controls="tasks-screen">Задания</button>
+      <button class="tab-button" type="button" data-screen="boss-screen" aria-controls="boss-screen">Боссы</button>
+    </nav>
   </main>
-
-  <dialog id="boss-dialog" aria-labelledby="boss-title">
-    <div class="boss-content">
-      <h2 id="boss-title">Кибербосс</h2>
-      <p id="boss-level"></p>
-      <progress id="boss-health" max="100" value="100" aria-label="Здоровье босса"></progress>
-      <p id="boss-health-text"></p>
-      <button id="boss-attack" type="button">Атаковать</button>
-      <p id="boss-result" aria-live="polite"></p>
-      <button id="close-boss" type="button">Закрыть</button>
-    </div>
-  </dialog>
-
-  <dialog id="progress-dialog" aria-labelledby="progress-title">
-    <div class="progress-content">
-      <h2 id="progress-title">Задания и достижения</h2>
-      <section aria-labelledby="task-title">
-        <h3 id="task-title">Ежедневное задание</h3>
-        <p id="task-progress"></p>
-        <button id="claim-task" type="button"></button>
-      </section>
-      <section aria-labelledby="prestige-title">
-        <h3 id="prestige-title">Престиж</h3>
-        <p id="prestige-progress"></p>
-        <button id="prestige-button" type="button"></button>
-      </section>
-      <section aria-labelledby="achievement-title">
-        <h3 id="achievement-title">Достижения</h3>
-        <ul id="achievement-list"></ul>
-      </section>
-      <button id="close-progress" type="button">Закрыть</button>
-    </div>
-  </dialog>
 
   <script>
     (() => {
@@ -530,10 +540,10 @@
       const sessionRewardEl = document.getElementById("session-reward");
       const tapZone = document.getElementById("tap-zone");
       const dailyBonusButton = document.getElementById("daily-bonus");
-      const progressButton = document.getElementById("progress-button");
-      const progressDialog = document.getElementById("progress-dialog");
-      const bossButton = document.getElementById("boss-button");
-      const bossDialog = document.getElementById("boss-dialog");
+      const screens = Array.from(document.querySelectorAll(".screen"));
+      const screenTabs = Array.from(document.querySelectorAll(".tab-button"));
+      const tasksTab = screenTabs.find((tab) => tab.dataset.screen === "tasks-screen");
+      const bossTab = screenTabs.find((tab) => tab.dataset.screen === "boss-screen");
       const bossTitle = document.getElementById("boss-title");
       const bossLevelEl = document.getElementById("boss-level");
       const bossHealthEl = document.getElementById("boss-health");
@@ -700,6 +710,22 @@
         bossAttackButton.disabled = !isReady;
       }
 
+      function switchScreen(screenId) {
+        if (!isReady) return;
+        screens.forEach((screen) => {
+          screen.hidden = screen.id !== screenId;
+        });
+        screenTabs.forEach((tab) => {
+          if (tab.dataset.screen === screenId) {
+            tab.setAttribute("aria-current", "page");
+          } else {
+            tab.removeAttribute("aria-current");
+          }
+        });
+        if (screenId === "boss-screen") bossResultEl.textContent = "";
+        updateUI();
+      }
+
       function isEventActive(id) {
         return activeEvent?.id === id && activeEvent.endsAt > Date.now();
       }
@@ -745,8 +771,8 @@
         dailyBonusButton.textContent = bonusClaimed
           ? "Ежедневный бонус получен — приходи завтра"
           : "🎁 Ежедневный бонус +100 BTC";
-        progressButton.textContent = `Задания и достижения (${state.achievements.length}/${ACHIEVEMENTS.length})`;
-        bossButton.textContent = `⚔️ Боссы: ${state.bossLevel - 1} побеждено`;
+        tasksTab.textContent = `Задания (${state.achievements.length}/${ACHIEVEMENTS.length})`;
+        bossTab.textContent = `Боссы (${state.bossLevel - 1})`;
         taskProgressEl.textContent = `Нажми на кнопку добычи ${DAILY_TASK_TARGET} раз сегодня: ${state.dailyTaskProgress}/${DAILY_TASK_TARGET}`;
         claimTaskButton.disabled = state.dailyTaskClaimed || state.dailyTaskProgress < DAILY_TASK_TARGET;
         claimTaskButton.textContent = state.dailyTaskClaimed
@@ -866,14 +892,10 @@
         updateUI();
       }
 
-      bossButton.addEventListener("click", () => {
-        if (!isReady) return;
-        bossResultEl.textContent = "";
-        updateBossUI();
-        bossDialog.showModal();
+      screenTabs.forEach((tab) => {
+        tab.addEventListener("click", () => switchScreen(tab.dataset.screen));
       });
       bossAttackButton.addEventListener("click", attackBoss);
-      document.getElementById("close-boss").addEventListener("click", () => bossDialog.close());
 
       prestigeButton.addEventListener("click", () => {
         if (!isReady || state.balance < PRESTIGE_REQUIREMENT || state.prestigeLevel >= 1000) return;
@@ -894,11 +916,6 @@
         saveState();
         updateUI();
       });
-
-      progressButton.addEventListener("click", () => {
-        if (isReady) progressDialog.showModal();
-      });
-      document.getElementById("close-progress").addEventListener("click", () => progressDialog.close());
 
       claimTaskButton.addEventListener("click", () => {
         if (!isReady) return;
